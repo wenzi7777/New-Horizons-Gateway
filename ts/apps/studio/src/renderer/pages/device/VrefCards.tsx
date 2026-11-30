@@ -3,7 +3,7 @@
 // components/VrefPanel.tsx, v1.7.0). The firmware owns every rule (ceiling,
 // safe value, what needs a measured Rfb); this only asks and shows the answer.
 import { useEffect, useState } from 'react';
-import { pinsOf, rfbBoard } from '@nhgw/host';
+import { pinsOf, rfbBoard, rfbRowPin } from '@nhgw/host';
 
 import { Card, Disclosure, Field, Notice, NumberInput, OnOffRow, Select, Slider } from '../../components/ui';
 import { record } from '../../lib/deviceDetails';
@@ -388,7 +388,7 @@ export function VrefCards({ status, disabled, busy, send }: { status: Record<str
               <tbody>
                 {rfbDisplay.map((item) => (
                   <tr key={item.row}>
-                    <td>{item.row}</td>
+                    <td title={`${ds('rfbRowIndex')} ${item.row}`}>{rfbRowPin(pinsOf(status)?.analog ?? null, item.row)}</td>
                     <td>{kOhm(item.rfb_ohm)}</td>
                     <td>{item.offset_mv !== undefined && item.rfb_ohm > 0 ? `${item.offset_mv > 0 ? '+' : ''}${item.offset_mv.toFixed(1)} mV` : '-'}</td>
                     <td>{item.status && item.status !== 'unknown' ? ds(`rfbStatus_${item.status}`) : ds('rfbNotMeasured')}</td>

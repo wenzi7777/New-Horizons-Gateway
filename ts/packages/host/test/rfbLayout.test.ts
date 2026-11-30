@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { backX, rfbBoard, rfbBoardCounts, rfbStateOf, V20F_BOARD_MM, V20F_RFB_PADS, vrefOf } from '../src';
+import { backX, rfbBoard, rfbBoardCounts, rfbRowPin, rfbStateOf, V20F_BOARD_MM, V20F_RFB_PADS, vrefOf } from '../src';
 
 describe('v2.0.F Rfb layout', () => {
   it('has Rfb0-13 on GPIO 1-14, inside the board', () => {
@@ -46,5 +46,18 @@ describe('v2.0.F Rfb layout', () => {
     });
     const counts = rfbBoardCounts(view!.rfbBoard);
     expect(counts).toEqual({ soldered: 2, empty: 1, fault: 0, unknown: 7, unused: 4 });
+  });
+});
+
+describe('rfbRowPin', () => {
+  it('names the pin a row is read on, not the row index', () => {
+    // A3, A5, A7, A10, A13 soldered = GPIO 4, 6, 8, 11, 14.
+    const pins = [4, 6, 8, 11, 14];
+    expect([0, 1, 2, 3, 4].map((row) => rfbRowPin(pins, row))).toEqual(['A3', 'A5', 'A7', 'A10', 'A13']);
+  });
+  it('falls back to the GPIO or the row index', () => {
+    expect(rfbRowPin([4, 20], 1)).toBe('GPIO 20');
+    expect(rfbRowPin(null, 2)).toBe('#2');
+    expect(rfbRowPin([4], 3)).toBe('#3');
   });
 });
