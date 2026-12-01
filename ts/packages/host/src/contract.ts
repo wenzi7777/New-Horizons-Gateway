@@ -44,7 +44,12 @@ export interface BatteryView {
   usbPower?: boolean;
   /** status.power.charge_state as sent (charging / charge_done / not_charging). */
   chargeState?: string;
+  /** Time left from the gauge's rate (status.battery.rate); absent when it can't be told. */
+  estimate?: BatteryEstimate;
 }
+
+/** Same rule as the Desktop's estimateBatteryTime (lib/batteryProfile.ts). */
+export type BatteryEstimate = { kind: 'remaining' | 'until_full'; minutes: number } | { kind: 'full' };
 
 export interface DeviceView {
   uid: string;

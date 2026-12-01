@@ -3,7 +3,7 @@
 // drawing (GCU LTS): the screen keeps its plain status card then.
 import { useRouter } from 'expo-router';
 import { memo, useMemo } from 'react';
-import { boardArtFor } from '@nhgw/host';
+import { batteryDurationLabel, boardArtFor } from '@nhgw/host';
 
 import type { DeviceView } from '../../host/contract';
 import { modeLabel } from '../deviceText';
@@ -44,12 +44,18 @@ export const DeviceHero = memo(function DeviceHero({ device }: { device: Omit<De
     if (device.battery && device.battery.percent !== null) {
       const percent = device.battery.percent;
       const charging = device.battery.charging;
+      const est = device.battery.estimate;
+      const estimate = !est
+        ? ''
+        : est.kind === 'full'
+          ? t('batteryFull')
+          : t(est.kind === 'remaining' ? 'batteryTimeRemaining' : 'batteryTimeToFull', { time: batteryDurationLabel(est.minutes) });
       out.push({
         id: 'battery',
         target: 'battery',
         title: t('calloutBattery'),
         value: `${percent}%`,
-        detail: charging ? t('batteryCharging') : t('batteryOnBattery'),
+        detail: [charging ? t('batteryCharging') : t('batteryOnBattery'), estimate].filter(Boolean).join(' · '),
         tone: percent <= 10 && !charging ? 'danger' : percent <= 20 && !charging ? 'warn' : 'ok',
       });
     }

@@ -4,6 +4,7 @@ import type { DeviceHint, GatewayConfig, RawConfig, TargetMode } from '@nhgw/cor
 import type { Timeline } from '@nhgw/engine';
 
 import type {
+  BatteryEstimate,
   BatteryView,
   DeviceView,
   LiveFrame,
@@ -48,6 +49,36 @@ export function matrixOf(value: unknown): { rows: number; cols: number } | null 
   return rows !== null && cols !== null && rows > 0 && cols > 0 ? { rows, cols } : null;
 }
 
+/**
+ * Time to empty / to full from status.battery (rate in 0.01 %/h), the same rule
+ * as the Desktop's estimateBatteryTime: only with a battery present, a valid
+ * gauge sample, and a rate whose sign matches the charge state.
+ */
+export function batteryEstimateOf(battery: Record<string, unknown>, chargeState: string, soc: number | null): BatteryEstimate | undefined {
+  const present = battery.battery_present ?? battery.present;
+  const sync = str(battery.gauge_sync_state);
+  if (present !== true || soc === null || battery.sample_valid === false || sync === 'syncing' || sync === 'error') return undefined;
+  if (chargeState === 'charge_done') return { kind: 'full' };
+  const centi = num(battery.rate);
+  if (centi === null) return undefined;
+  const rate = centi / 100;
+  if (Math.abs(rate) < 0.1) return undefined;
+  const percent = Math.max(0, Math.min(100, soc));
+  if (chargeState === 'charging' && rate > 0) return { kind: 'until_full', minutes: Math.max(0, Math.round(((100 - percent) / rate) * 60)) };
+  if (chargeState !== 'charging' && rate < 0) return { kind: 'remaining', minutes: Math.round((percent / Math.abs(rate)) * 60) };
+  return undefined;
+}
+
+/** 90 -> "1h 30m", 120 -> "2h", 45 -> "45m" (the Desktop's durationLabel). */
+export function batteryDurationLabel(minutes: number): string {
+  const safe = Math.max(0, Math.round(minutes));
+  const hours = Math.floor(safe / 60);
+  const rest = safe % 60;
+  if (hours > 0 && rest > 0) return `${hours}h ${rest}m`;
+  if (hours > 0) return `${hours}h`;
+  return `${rest}m`;
+}
+
 export function batteryOf(entry: Record<string, unknown>): BatteryView | null {
   const status = dict(entry.last_status);
   const battery = dict(status.battery);
@@ -58,11 +89,13 @@ export function batteryOf(entry: Record<string, unknown>): BatteryView | null {
   if (soc === null && !chargeState && Object.keys(battery).length === 0 && Object.keys(latest).length === 0) return null;
   const syncing = str(battery.gauge_sync_state) === 'syncing';
   const usbPower = dict(status.power).charger_present;
+  const estimate = batteryEstimateOf(battery, chargeState, soc);
   return {
     percent: soc === null || syncing ? null : Math.max(0, Math.min(100, Math.round(soc))),
     charging: chargeState === 'charging' && !syncing,
     ...(typeof usbPower === 'boolean' ? { usbPower } : {}),
     ...(chargeState ? { chargeState } : {}),
+    ...(estimate ? { estimate } : {}),
   };
 }
 

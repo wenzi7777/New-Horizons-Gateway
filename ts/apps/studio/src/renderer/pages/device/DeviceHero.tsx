@@ -4,7 +4,7 @@
 // overview keeps its Status card then.
 import { useMemo } from 'react';
 import { Cpu, Gauge, Grid3x3, Lightbulb, Wifi, WifiOff } from 'lucide-react';
-import { boardArtFor } from '@nhgw/host';
+import { batteryDurationLabel, boardArtFor } from '@nhgw/host';
 
 import type { DeviceView } from '../../../shared/contract';
 import { useAreaT } from '../../areas/i18n';
@@ -54,13 +54,19 @@ export function DeviceHero({ device, navigate }: { device: DeviceView; navigate:
     });
     if (device.battery && device.battery.percent !== null) {
       const percent = device.battery.percent;
+      const est = device.battery.estimate;
+      const estimate = !est
+        ? ''
+        : est.kind === 'full'
+          ? t('batteryFull')
+          : t(est.kind === 'remaining' ? 'batteryTimeRemaining' : 'batteryTimeToFull', { time: batteryDurationLabel(est.minutes) });
       out.push({
         id: 'battery',
         target: 'battery',
         icon: <BatteryGlyph percent={device.battery.percent} charging={device.battery.charging} className="callout-battery" />,
         title: ht('calloutBattery'),
         value: `${percent}%`,
-        detail: device.battery.charging ? t('batteryCharging') : ht('batteryOnBattery'),
+        detail: [device.battery.charging ? t('batteryCharging') : ht('batteryOnBattery'), estimate].filter(Boolean).join(' · '),
         tone: percent <= 10 && !device.battery.charging ? 'danger' : percent <= 20 && !device.battery.charging ? 'warn' : 'ok',
         onSelect: settings('hardware'),
       });
