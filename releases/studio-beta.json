@@ -1,27 +1,51 @@
 {
   "version": "v2.16.0",
   "notes_url": "https://raw.githubusercontent.com/wenzi7777/New-Horizons-Gateway/studio-v2.16.0/releases/notes/studio-v2.16.0.md",
-  "released_at": "2026-12-02T06:48:48.517Z",
+  "released_at": "2026-12-02T07:33:42.540Z",
   "assets": {
     "darwin-arm64": {
       "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.16.0/NH-Studio-2.16.0-mac-arm64.dmg",
       "sha256": "73c5f3b2e84f334c0836838703122fde50926baa214db444b3a6520363524035",
-      "size": 122813789
+      "size": 122813789,
+      "virustotal": {
+        "url": "https://www.virustotal.com/gui/file/73c5f3b2e84f334c0836838703122fde50926baa214db444b3a6520363524035",
+        "malicious": 0,
+        "suspicious": 0,
+        "scanned_at": "2026-12-02T06:57:13.798Z"
+      }
     },
     "darwin-x64": {
       "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.16.0/NH-Studio-2.16.0-mac-x64.dmg",
       "sha256": "b75c85c0b9829727c7c25ade5ef22d9e8081231e6551932b9ad9f20521cf157e",
-      "size": 128540072
+      "size": 128540072,
+      "virustotal": {
+        "url": "https://www.virustotal.com/gui/file/b75c85c0b9829727c7c25ade5ef22d9e8081231e6551932b9ad9f20521cf157e",
+        "malicious": 0,
+        "suspicious": 0,
+        "scanned_at": "2026-12-02T07:01:05.223Z"
+      }
     },
     "win32-x64": {
       "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.16.0/NH-Studio-2.16.0-win-x64.exe",
       "sha256": "8624bee35bd3360492b65d98b0ef21457393ec24b8929e4dd8769557d495db9d",
-      "size": 123036757
+      "size": 123036757,
+      "virustotal": {
+        "url": "https://www.virustotal.com/gui/file/8624bee35bd3360492b65d98b0ef21457393ec24b8929e4dd8769557d495db9d",
+        "malicious": 0,
+        "suspicious": 0,
+        "scanned_at": "2026-12-02T07:04:35.748Z"
+      }
     },
     "linux-x64": {
       "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.16.0/NH-Studio-2.16.0-linux-x86_64.AppImage",
       "sha256": "dac8b3b606a01fb8488d4da9b7bac11c68f3e656f85918d242faf82d07f173b5",
-      "size": 127725483
+      "size": 127725483,
+      "virustotal": {
+        "url": "https://www.virustotal.com/gui/file/dac8b3b606a01fb8488d4da9b7bac11c68f3e656f85918d242faf82d07f173b5",
+        "malicious": 0,
+        "suspicious": 0,
+        "scanned_at": "2026-12-02T06:51:21.317Z"
+      }
     }
   }
 }
