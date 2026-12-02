@@ -1,7 +1,7 @@
 {
   "version": "v2.16.0",
   "notes_url": "https://raw.githubusercontent.com/wenzi7777/New-Horizons-Gateway/studio-v2.16.0/releases/notes/studio-v2.16.0.md",
-  "released_at": "2026-12-02T07:33:42.540Z",
+  "released_at": "2026-12-02T07:50:14.224Z",
   "assets": {
     "darwin-arm64": {
       "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.16.0/NH-Studio-2.16.0-mac-arm64.dmg",
@@ -11,7 +11,7 @@
         "url": "https://www.virustotal.com/gui/file/73c5f3b2e84f334c0836838703122fde50926baa214db444b3a6520363524035",
         "malicious": 0,
         "suspicious": 0,
-        "scanned_at": "2026-12-02T06:57:13.798Z"
+        "scanned_at": "2026-12-02T07:42:41.960Z"
       }
     },
     "darwin-x64": {
@@ -22,7 +22,7 @@
         "url": "https://www.virustotal.com/gui/file/b75c85c0b9829727c7c25ade5ef22d9e8081231e6551932b9ad9f20521cf157e",
         "malicious": 0,
         "suspicious": 0,
-        "scanned_at": "2026-12-02T07:01:05.223Z"
+        "scanned_at": "2026-12-02T07:43:13.888Z"
       }
     },
     "win32-x64": {
@@ -33,7 +33,7 @@
         "url": "https://www.virustotal.com/gui/file/8624bee35bd3360492b65d98b0ef21457393ec24b8929e4dd8769557d495db9d",
         "malicious": 0,
         "suspicious": 0,
-        "scanned_at": "2026-12-02T07:04:35.748Z"
+        "scanned_at": "2026-12-02T07:43:45.918Z"
       }
     },
     "linux-x64": {
@@ -44,7 +44,7 @@
         "url": "https://www.virustotal.com/gui/file/dac8b3b606a01fb8488d4da9b7bac11c68f3e656f85918d242faf82d07f173b5",
         "malicious": 0,
         "suspicious": 0,
-        "scanned_at": "2026-12-02T06:51:21.317Z"
+        "scanned_at": "2026-12-02T07:42:09.910Z"
       }
     }
   }
