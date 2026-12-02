@@ -3,11 +3,17 @@ import {
   computeCop,
   computePointsCop,
   interpolateGrid,
+  liveReadingMode,
+  magCardText,
+  magnetometerCardView,
   matrixPinLabels,
   mirrorProfileSensors,
   profilePoints,
+  readingModeText,
   transformGrid,
   transformPinLabels,
+  type MagnetometerView,
+  type VrefView,
 } from '@nhgw/host';
 import { Activity, Check } from 'lucide-react-native';
 import { memo, useCallback, useEffect, useMemo, useState, type ComponentProps } from 'react';
@@ -39,23 +45,6 @@ const STATS_HZ = 4;
 
 type Transform = { rowMirror: boolean; colMirror: boolean; transpose: boolean };
 type ShownProfile = ComponentProps<typeof Heatmap>["profile"] | null;
-
-/** One cell of the stats grid (the Desktop card's Samples / FPS / Max P / Gyro / Acc). */
-function Stat({ label, value, small }: { label: string; value: string; small?: boolean }) {
-  const theme = useTheme();
-  return (
-    <View style={{ flexBasis: '47%', flexGrow: 1, alignItems: 'center', gap: 2, paddingVertical: 10, paddingHorizontal: 6, backgroundColor: theme.colors.panelSoft, borderRadius: theme.radius.md }}>
-      <Text style={{ color: theme.colors.textDim, fontSize: 12, fontWeight: '500' }}>{label}</Text>
-      <Text
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        style={{ color: theme.colors.text, fontSize: small ? 15 : 22, fontWeight: '600', fontVariant: ['tabular-nums'] }}
-      >
-        {value}
-      </Text>
-    </View>
-  );
-}
 
 /** A checkbox chip (the Desktop card's Row Mirror / Col Mirror / Transpose checkboxes). */
 function CheckChip({ label, checked, disabled, hint, onChange }: { label: string; checked: boolean; disabled?: boolean; hint?: string; onChange: (next: boolean) => void }) {
@@ -100,37 +89,29 @@ function CheckChip({ label, checked, disabled, hint, onChange }: { label: string
 }
 
 /** The centre of pressure on a small board (the Desktop's cop-mini-board). */
-function CopBoard({ cop, aspect, label }: { cop: ReturnType<typeof computeCop>; aspect: number; label: string }) {
-  const theme = useTheme();
-  const { colors } = theme;
-  const size = 64;
+/** The centre of pressure as a small board with its dot (the Desktop card's COP mini board). */
+function CopMini({ cop, aspect }: { cop: ReturnType<typeof computeCop>; aspect: number }) {
+  const { colors } = useTheme();
+  const size = 40;
   const w = aspect >= 1 ? size : size * aspect;
   const h = aspect >= 1 ? size / aspect : size;
   return (
-    <View style={{ flexBasis: '100%', flexDirection: 'row', alignItems: 'center', gap: 14, padding: 10, backgroundColor: colors.panelSoft, borderRadius: theme.radius.md }}>
-      <View style={{ width: w, height: h, borderRadius: 6, borderWidth: 1, borderColor: colors.lineStrong }}>
-        {cop.hasData ? (
-          <View
-            style={{
-              position: 'absolute',
-              left: `${cop.xRatio * 100}%`,
-              top: `${cop.yRatio * 100}%`,
-              width: 10,
-              height: 10,
-              marginLeft: -5,
-              marginTop: -5,
-              borderRadius: 5,
-              backgroundColor: colors.danger,
-            }}
-          />
-        ) : null}
-      </View>
-      <View style={{ gap: 2 }}>
-        <Text style={{ color: colors.textDim, fontSize: 12, fontWeight: '500' }}>{label}</Text>
-        <Text style={{ color: colors.text, fontSize: 15, fontWeight: '600', fontVariant: ['tabular-nums'] }}>
-          {`X ${cop.hasData ? cop.x.toFixed(2) : '--'} · Y ${cop.hasData ? cop.y.toFixed(2) : '--'}`}
-        </Text>
-      </View>
+    <View style={{ width: w, height: h, borderRadius: 5, borderWidth: 1, borderColor: colors.lineStrong }}>
+      {cop.hasData ? (
+        <View
+          style={{
+            position: 'absolute',
+            left: `${cop.xRatio * 100}%`,
+            top: `${cop.yRatio * 100}%`,
+            width: 8,
+            height: 8,
+            marginLeft: -4,
+            marginTop: -4,
+            borderRadius: 4,
+            backgroundColor: colors.danger,
+          }}
+        />
+      ) : null}
     </View>
   );
 }
@@ -257,15 +238,21 @@ const LiveStats = memo(function LiveStats({
   streamRows,
   streamCols,
   shownProfile,
+  vref,
 }: {
   feed: LiveFeed;
   transform: Transform;
   streamRows: number;
   streamCols: number;
   shownProfile: ShownProfile;
+  vref: Pick<VrefView, 'mv' | 'mode'> | null;
 }) {
   const { t } = useI18n();
+  const theme = useTheme();
   const frame = useFeedFrame(feed, STATS_HZ);
+  // How the values are read (ADC mV / conductance, manual or smart Vref): the
+  // frame's own range wins, so smart Vref's Vref is live.
+  const reading = readingModeText(liveReadingMode(frame, vref), (key) => t(liveKey(key)));
   const rows = transform.transpose ? streamCols : streamRows;
   const cols = transform.transpose ? streamRows : streamCols;
   const stats = frame ? frameStats(frame.values) : null;
@@ -274,22 +261,35 @@ const LiveStats = memo(function LiveStats({
       ? computePointsCop(profilePoints(shownProfile, frame.values, frame.values.length), rows, cols)
       : computeCop(frame ? transformGrid(frame.values, streamRows, streamCols, transform).values : [], rows, cols);
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-      <Stat label={t('liveSamples')} value={frame ? String(feed.samples) : '-'} />
-      <Stat label={t('liveDeviceFps')} value={frame ? frame.fps.toFixed(1) : '-'} />
-      <Stat label={t('liveRenderFps')} value={frame ? renderFps(feed).toFixed(1) : '-'} />
-      <Stat label={t('liveMaxP')} value={stats ? formatValue(stats.max) : '-'} />
-      <Stat label={t('liveMean')} value={stats ? formatValue(stats.mean) : '-'} />
-      <CopBoard cop={cop} aspect={cols > 0 && rows > 0 ? cols / rows : 1} label={t('liveCop')} />
+    // One compact block (the Desktop card keeps these on its toolbar line):
+    // the COP board, then the numbers and the reading mode as two lines.
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 8, backgroundColor: theme.colors.panelSoft, borderRadius: theme.radius.md }}>
+      <CopMini cop={cop} aspect={cols > 0 && rows > 0 ? cols / rows : 1} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={{ color: theme.colors.text, fontSize: 13, fontWeight: '600', fontVariant: ['tabular-nums'] }}>
+          {`${frame ? feed.samples : '-'} · ${frame ? frame.fps.toFixed(1) : '-'} / ${frame ? renderFps(feed).toFixed(1) : '-'} fps · ${t('liveMaxP')} ${stats ? formatValue(stats.max) : '-'} · ${t('liveMean')} ${stats ? formatValue(stats.mean) : '-'}`}
+        </Text>
+        <Text style={{ color: theme.colors.textDim, fontSize: 12, fontVariant: ['tabular-nums'] }}>
+          {`${reading} · ${t('liveCop')} X ${cop.hasData ? cop.x.toFixed(2) : '--'} · Y ${cop.hasData ? cop.y.toFixed(2) : '--'}`}
+        </Text>
+      </View>
     </View>
   );
 });
 
 /** The IMU panels, redrawn IMU_HZ times a second from the feed's history. */
-const LiveImu = memo(function LiveImu({ feed, labels }: { feed: LiveFeed; labels: ImuPanelLabels }) {
+const LiveImu = memo(function LiveImu({ feed, labels, magnetometer }: { feed: LiveFeed; labels: ImuPanelLabels; magnetometer: MagnetometerView | null }) {
+  const { t } = useI18n();
   useFeedFrame(feed, IMU_HZ);
-  return <ImuPanels history={feed.imu} now={Date.now()} labels={labels} />;
+  // Off / waiting for the IMU / not calibrated, rather than "no magnetometer".
+  const magStatus = magCardText(magnetometerCardView(magnetometer, feed.imu.has('mag'), Date.now()), (key) => t(liveKey(key)));
+  return <ImuPanels history={feed.imu} now={Date.now()} labels={labels} magStatus={magStatus} />;
 });
+
+/** The shared helpers' string keys (magCard_off, readingCard_raw ...) as this app's live* keys. */
+function liveKey(key: string) {
+  return `live${key[0]!.toUpperCase()}${key.slice(1)}` as Parameters<ReturnType<typeof useI18n>['t']>[0];
+}
 
 /** The record button and elapsed time (ticks every second on its own). */
 const RecordCard = memo(function RecordCard({ uid, recState, online }: { uid: string; recState: { enabled: boolean; finishing: boolean }; online: boolean }) {
@@ -336,6 +336,9 @@ export function LiveScreen({ uid }: { uid: string }) {
           matrix: d.matrix,
           pins: d.pins ?? null,
           recording: { enabled: d.recording.enabled, finishing: d.recording.finishing },
+          // Status-paced (not per frame): the reading mode's fallback and the magnetometer's state.
+          vref: d.vref ? { mv: d.vref.mv, mode: d.vref.mode } : null,
+          magnetometer: d.magnetometer ?? null,
         }
       : null;
   });
@@ -485,9 +488,9 @@ export function LiveScreen({ uid }: { uid: string }) {
         )}
       </Card>
 
-      <LiveStats feed={feed} transform={transform} streamRows={streamRows} streamCols={streamCols} shownProfile={shownProfile} />
+      <LiveStats feed={feed} transform={transform} streamRows={streamRows} streamCols={streamCols} shownProfile={shownProfile} vref={device?.vref ?? null} />
 
-      {shown ? <LiveImu feed={feed} labels={imuLabels} /> : null}
+      {shown ? <LiveImu feed={feed} labels={imuLabels} magnetometer={device?.magnetometer ?? null} /> : null}
 
       <Card>
         <Caption>{t('liveRange')}</Caption>

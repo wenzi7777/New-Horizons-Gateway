@@ -153,6 +153,8 @@ export interface LiveFrame {
   acc?: number[];
   /** Magnetometer (x, y, z in µT) when the board has one and it reported. */
   mag?: number[];
+  /** TIA-CTL v2.0.F: how this frame was read (the range TLV, Vref included); absent on other boards. */
+  range?: { unit: 'mV' | 'uS'; auto: boolean; vref_mv: number; saturated_rows: number };
 }
 
 export interface RecordingSummary {

@@ -19,6 +19,7 @@ import type {
   RecordingTimeline,
 } from './contract';
 import { dict, num, str } from './plainJson';
+import { readingModeOf, type ReadingModeView } from './readingMode';
 import { rfbBoard } from './rfbLayout';
 
 export type NetworkInterfaceInfoLike = { name: string; address: string };
@@ -276,7 +277,23 @@ export function liveFrame(uid: string, data: Record<string, unknown>, shape: { r
     ...imuField('gyro', data),
     ...imuField('acc', data),
     ...imuField('mag', data),
+    ...rangeField(data),
   };
+}
+
+/** The frame's range TLV (packet parser `range`), as { range } or {}. */
+function rangeField(data: Record<string, unknown>): { range?: NonNullable<LiveFrame['range']> } {
+  const range = dict(data.range);
+  if (range.unit !== 'mV' && range.unit !== 'uS') return {};
+  return { range: { unit: range.unit, auto: range.auto === true, vref_mv: num(range.vref_mv) ?? 0, saturated_rows: int(range.saturated_rows) ?? 0 } };
+}
+
+/**
+ * The live card's reading mode: the frame's own range when it carries one
+ * (smart Vref's Vref follows it live), else the device's status (VrefView).
+ */
+export function liveReadingMode(frame: Pick<LiveFrame, 'range'> | null | undefined, vref: Pick<VrefView, 'mv' | 'mode'> | null | undefined): ReadingModeView {
+  return readingModeOf(frame?.range, vref ? { vref: { supported: true, ok: vref.mv !== null, mv: vref.mv }, range: { mode: vref.mode } } : {});
 }
 
 /** `gyro` / `acc` / `mag` from the frame (top level or under `imu`), as { [key]: [x, y, z] } or {}. */

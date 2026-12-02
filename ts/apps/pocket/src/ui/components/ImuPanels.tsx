@@ -11,7 +11,6 @@ import {
   niceScale,
   tiltFromAcc,
   trendPolyline,
-  vectorNorm,
   type ImuHistory,
   type ImuKey,
   type ImuPoint,
@@ -33,10 +32,13 @@ export type ImuPanelLabels = {
   magnitude: string;
 };
 
+/** The magnetometer panel's state, as the Desktop / Studio ImuPanels take it (magnetometerCardView). */
+export type ImuMagStatus = { showData: boolean; message: string | null; badge: string | null };
+
 const AXES = ['X', 'Y', 'Z'] as const;
 const TREND_W = 200;
-const TREND_H = 56;
-const GAUGE = 64;
+const TREND_H = 32;
+const GAUGE = 40;
 /** Points per trend line on a phone (the Desktop draws up to 300). */
 const PHONE_POINTS = 120;
 
@@ -72,7 +74,8 @@ function Trend({ data: { points, scale }, now, windowMs }: { data: TrendData; no
   );
 }
 
-function AxisValues({ v, digits, unit }: { v: Vec3 | null; digits: number; unit: string }) {
+/** x / y / z and the unit on one line, then `extra` (tilt, heading) after a dot. */
+function AxisValues({ v, digits, unit, extra }: { v: Vec3 | null; digits: number; unit: string; extra?: string }) {
   const theme = useTheme();
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 10 }}>
@@ -81,7 +84,7 @@ function AxisValues({ v, digits, unit }: { v: Vec3 | null; digits: number; unit:
           {name} {v ? (v[i] ?? 0).toFixed(digits) : '--'}
         </Text>
       ))}
-      <Text style={{ color: theme.colors.textMuted, fontSize: 13 }}>{unit}</Text>
+      <Text style={{ color: theme.colors.textMuted, fontSize: 13 }}>{extra ? `${unit} · ${extra}` : unit}</Text>
     </View>
   );
 }
@@ -115,9 +118,6 @@ function GyroBars({ gyro, scale }: { gyro: Vec3 | null; scale: number }) {
         const x = value >= 0 ? mid : mid + value * half;
         return (
           <G key={name}>
-            <SvgText x={0} y={y + 9} fontSize={10} fontWeight="700" fill={IMU_AXIS_COLORS[i]}>
-              {name}
-            </SvgText>
             <Rect x={left} y={y} width={right - left} height={12} rx={3} fill={colors.panel} stroke={colors.lineStrong} strokeWidth={1} />
             <Rect x={x} y={y} width={Math.abs(value) * half} height={12} rx={3} fill={IMU_AXIS_COLORS[i]} />
           </G>
@@ -134,22 +134,10 @@ function HeadingDial({ heading }: { heading: number | null }) {
   return (
     <Svg width={GAUGE} height={GAUGE} viewBox="0 0 72 72" opacity={heading === null ? 0.4 : 1}>
       <Circle cx={36} cy={36} r={r} fill={colors.panel} stroke={colors.lineStrong} strokeWidth={1} />
-      {[0, 90, 180, 270].map((deg, i) => {
-        const a = (deg * Math.PI) / 180;
-        return (
-          <SvgText
-            key={deg}
-            x={36 + Math.sin(a) * (r - 8)}
-            y={36 - Math.cos(a) * (r - 8) + 3.5}
-            fontSize={10}
-            fontWeight="700"
-            textAnchor="middle"
-            fill={i === 0 ? colors.danger : colors.textMuted}
-          >
-            {'NESW'[i]}
-          </SvgText>
-        );
-      })}
+      {/* 40 px: only N, larger. */}
+      <SvgText x={36} y={36 - (r - 8) + 5} fontSize={16} fontWeight="700" textAnchor="middle" fill={colors.danger}>
+        N
+      </SvgText>
       {heading !== null ? (
         <G transform={`rotate(${heading} 36 36)`}>
           <Polygon points={`36,${36 - r + 12} 40,40 36,37 32,40`} fill={colors.danger} />
@@ -160,45 +148,41 @@ function HeadingDial({ heading }: { heading: number | null }) {
   );
 }
 
-function Panel({ title, children }: { title: string; children: ReactNode }) {
+function Panel({ title, badge, children }: { title: string; badge?: string | null; children: ReactNode }) {
   const theme = useTheme();
   return (
-    <View accessibilityLabel={title} style={{ gap: 6, padding: 10, backgroundColor: theme.colors.panelSoft, borderRadius: theme.radius.md }}>
-      <Text style={{ color: theme.colors.textDim, fontSize: 12, fontWeight: '600' }}>{title}</Text>
+    <View accessibilityLabel={title} style={{ gap: 4, padding: 8, backgroundColor: theme.colors.panelSoft, borderRadius: theme.radius.md }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Text style={{ color: theme.colors.textDim, fontSize: 12, fontWeight: '600' }}>{title}</Text>
+        {badge ? <Text style={{ color: theme.colors.warning, fontSize: 11, fontWeight: '600' }}>{badge}</Text> : null}
+      </View>
       {children}
     </View>
   );
 }
 
-function Extra({ children }: { children: ReactNode }) {
-  const theme = useTheme();
-  return <Text style={{ color: theme.colors.textMuted, fontSize: 12, fontVariant: ['tabular-nums'] }}>{children}</Text>;
-}
-
 /** The three panels for one device; the live screen re-renders them a few times a second (`now` moves the trend lines). */
-export function ImuPanels({ history, now, labels }: { history: ImuHistory; now: number; labels: ImuPanelLabels }) {
+export function ImuPanels({ history, now, labels, magStatus }: { history: ImuHistory; now: number; labels: ImuPanelLabels; magStatus?: ImuMagStatus }) {
   const theme = useTheme();
   const w = history.windowMs;
   const accTrend = trendData(history, 'acc', now);
   const gyroTrend = trendData(history, 'gyro', now);
-  const magTrend = history.has('mag') ? trendData(history, 'mag', now) : null;
+  const magShown = magStatus ? magStatus.showData && history.has('mag') : history.has('mag');
+  const magTrend = magShown ? trendData(history, 'mag', now) : null;
   const acc = history.latest('acc');
   const gyro = history.latest('gyro');
   const mag = history.latest('mag');
   const tilt = acc ? tiltFromAcc(acc) : null;
   const heading = mag ? headingFromMag(mag, acc) : null;
-  const row = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 10 };
+  const row = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 8 };
   return (
-    <View style={{ gap: 10 }}>
+    <View style={{ gap: 8 }}>
       <Panel title={labels.acc}>
         <View style={row}>
           <LevelGauge acc={acc} />
           <Trend data={accTrend} now={now} windowMs={w} />
         </View>
-        <AxisValues v={acc} digits={2} unit="g" />
-        <Extra>
-          {labels.magnitude} {acc ? vectorNorm(acc).toFixed(2) : '--'} g · {labels.tilt} {tilt ? `${tilt.rollDeg.toFixed(0)}° / ${tilt.pitchDeg.toFixed(0)}°` : '--'}
-        </Extra>
+        <AxisValues v={acc} digits={2} unit="g" extra={tilt ? `${tilt.rollDeg.toFixed(0)}° / ${tilt.pitchDeg.toFixed(0)}°` : '--'} />
       </Panel>
       <Panel title={labels.gyro}>
         <View style={row}>
@@ -207,20 +191,17 @@ export function ImuPanels({ history, now, labels }: { history: ImuHistory; now: 
         </View>
         <AxisValues v={gyro} digits={1} unit="°/s" />
       </Panel>
-      <Panel title={labels.mag}>
+      <Panel title={labels.mag} badge={magStatus?.badge}>
         {magTrend ? (
           <>
             <View style={row}>
               <HeadingDial heading={heading} />
               <Trend data={magTrend} now={now} windowMs={w} />
             </View>
-            <AxisValues v={mag} digits={1} unit="µT" />
-            <Extra>
-              {labels.magnitude} {mag ? vectorNorm(mag).toFixed(1) : '--'} µT · {labels.heading} {heading !== null ? `${heading.toFixed(0)}°` : '--'}
-            </Extra>
+            <AxisValues v={mag} digits={1} unit="µT" extra={heading !== null ? `${heading.toFixed(0)}°` : '--'} />
           </>
         ) : (
-          <Text style={{ color: theme.colors.textMuted, fontSize: 13 }}>{labels.noMag}</Text>
+          <Text style={{ color: theme.colors.textMuted, fontSize: 13 }}>{magStatus?.message ?? labels.noMag}</Text>
         )}
       </Panel>
     </View>

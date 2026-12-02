@@ -5,7 +5,7 @@
 // presets and "Show COP" apply to every card.
 
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { ImuHistory, matrixPinLabels, profilePoints } from '@nhgw/host';
+import { ImuHistory, liveReadingMode, magCardText, magnetometerCardView, matrixPinLabels, profilePoints, readingModeText } from '@nhgw/host';
 import { Circle, Square, X } from 'lucide-react';
 
 import type { DeviceView } from '../../shared/contract';
@@ -201,6 +201,13 @@ function LivePanel({ device, range, showCop, no3d, onRemove, onUnavailable3d }: 
     tilt: lt('imuTilt'),
     magnitude: lt('imuMagnitude'),
   };
+  // The app's strings by key, for the shared wording helpers.
+  const text = (key: string) => lt(key as Parameters<typeof lt>[0]);
+  // How the values are read (ADC mV / conductance, manual or smart Vref):
+  // the frame's own range wins, so smart Vref's Vref is live.
+  const readingText = readingModeText(liveReadingMode(frame, device.vref), text);
+  // Off / waiting for the IMU / not calibrated, rather than "no magnetometer".
+  const magStatus = magCardText(magnetometerCardView(device.magnetometer, imu.current.has('mag'), Date.now()), text);
   const badge = !device.online ? 'offline' : frame ? 'live' : 'waiting';
   const badgeLabel = badge === 'live' ? lt('live') : badge === 'waiting' ? lt('waitingForData') : lt('offline');
   const update = (patch: Partial<CardView>) => setView((v) => ({ ...v, ...patch }));
@@ -272,8 +279,33 @@ function LivePanel({ device, range, showCop, no3d, onRemove, onUnavailable3d }: 
           <Checkbox checked={transform.transpose} disabled={usesProfile} onChange={(e) => update({ transpose: e.target.checked })} />
           <span>{lt('transpose')}</span>
         </label>
-        <span className="viz-card-shape" title={lt('matrixShape')}>
-          {rows} × {cols}
+        {/* The card's numbers on one line beside the controls (no block of
+            their own, so the heatmap stays close to the top). */}
+        <span className="viz-card-meta" aria-live="off">
+          <span className="viz-card-shape" title={lt('matrixShape')}>
+            {rows} × {cols}
+          </span>
+          <span className="viz-card-inline-stats">
+            <span title={lt('samples')}>{frame ? samples.current : '-'}</span>
+            <span title="Device FPS / Render FPS">
+              {device.online ? (frame?.fps ?? device.fps).toFixed(1) : '-'} / {renderFps.toFixed(1)} fps
+            </span>
+            <span className="is-strong" title="Max P">
+              Max {values ? formatValue(maxPressure) : '-'}
+            </span>
+            <span className="viz-inline-reading" title={lt('readingCardLabel')}>
+              {readingText}
+            </span>
+            {showCop ? (
+              <span className={`viz-card-cop viz-inline-cop${cop.hasData ? ' has-data' : ''}`} title="COP">
+                <span className="cop-mini-board">
+                  <span className="cop-mini-placeholder">--</span>
+                  <span className="cop-mini-dot" style={{ left: `${cop.xRatio * 100}%`, top: `${cop.yRatio * 100}%` }} />
+                </span>
+                {`X ${cop.hasData ? cop.x.toFixed(2) : '--'} · Y ${cop.hasData ? cop.y.toFixed(2) : '--'}`}
+              </span>
+            ) : null}
+          </span>
         </span>
       </div>
 
@@ -286,38 +318,7 @@ function LivePanel({ device, range, showCop, no3d, onRemove, onUnavailable3d }: 
         </label>
       ) : null}
 
-      <dl className="viz-card-stats" aria-live="off">
-        <div>
-          <dt>{lt('samples')}</dt>
-          <dd>{frame ? samples.current : '-'}</dd>
-        </div>
-        <div>
-          <dt>Device FPS</dt>
-          <dd>{device.online ? (frame?.fps ?? device.fps).toFixed(1) : '-'}</dd>
-        </div>
-        <div>
-          <dt>Render FPS</dt>
-          <dd>{renderFps.toFixed(1)}</dd>
-        </div>
-        <div>
-          <dt>Max P</dt>
-          <dd>{values ? formatValue(maxPressure) : '-'}</dd>
-        </div>
-        {showCop ? (
-          <div className={`viz-card-cop is-wide${cop.hasData ? ' has-data' : ''}`}>
-            <dt>COP</dt>
-            <dd>
-              <span className="cop-mini-board">
-                <span className="cop-mini-placeholder">--</span>
-                <span className="cop-mini-dot" style={{ left: `${cop.xRatio * 100}%`, top: `${cop.yRatio * 100}%` }} />
-              </span>
-              <span className="fit-text">{`X ${cop.hasData ? cop.x.toFixed(2) : '--'} · Y ${cop.hasData ? cop.y.toFixed(2) : '--'}`}</span>
-            </dd>
-          </div>
-        ) : null}
-      </dl>
-
-      <ImuPanels history={imu.current} now={Date.now()} labels={imuLabels} />
+      <ImuPanels history={imu.current} now={Date.now()} labels={imuLabels} magStatus={magStatus} />
 
       {!device.matrix ? (
         <p className="empty">{t('liveNoMatrix')}</p>
