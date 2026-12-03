@@ -3,7 +3,7 @@
 // components/VrefPanel.tsx, v1.7.0). The firmware owns every rule (ceiling,
 // safe value, what needs a measured Rfb); this only asks and shows the answer.
 import { useEffect, useState } from 'react';
-import { pinsOf, rfbBoard, rfbRowPin } from '@nhgw/host';
+import { pinsOf, rfbBoard, rfbMeasuredOnUsbPower, rfbRowPin } from '@nhgw/host';
 
 import { Card, Disclosure, Field, Notice, NumberInput, OnOffRow, Select, Slider } from '../../components/ui';
 import { record } from '../../lib/deviceDetails';
@@ -107,8 +107,14 @@ export function VrefCards({ status, disabled, busy, send }: { status: Record<str
   const [limitDraft, setLimitDraft] = useState(String(DEFAULT_LIMIT_MV));
   const [measureVref, setMeasureVref] = useState('');
   const [rfbRows, setRfbRows] = useState<RfbRow[] | null>(null);
+  // The last calibration ran on USB power (rfb_measure: usb_power).
+  const [usbPowerWarning, setUsbPowerWarning] = useState(false);
   // A table that came back from this very measurement counts even if `range` did not.
   const rfbValid = knownRows > 0 || (rfbRows?.some((row) => row.rfb_ohm > 0) ?? false);
+  // What conductance and smart Vref need: the calibration table (rfb_measure).
+  // Firmware before it reports no cal_table_rows; there Rfb is enough.
+  const calTableRows = num(range.cal_table_rows);
+  const calibrated = calTableRows !== null ? calTableRows > 0 : rfbValid;
   const [leakDraft, setLeakDraft] = useState(leakNow);
   // The reading mode is chosen from a menu and sent with Apply.
   const [modeDraft, setModeDraft] = useState<RangeMode>(modeNow);
@@ -132,7 +138,8 @@ export function VrefCards({ status, disabled, busy, send }: { status: Record<str
     setError(null);
     const outcome = await send(label, payload as never, { success: false });
     if (!outcome.ok) {
-      setError(String((outcome as { message?: string }).message || 'no_response'));
+      const message = String((outcome as { message?: string }).message || 'no_response');
+      setError(message === 'calibration_required' || message === 'range_rfb_required' ? ds('rangeNeedsRfb') : message);
       return null;
     }
     const result = body(outcome.data);
@@ -165,11 +172,12 @@ export function VrefCards({ status, disabled, busy, send }: { status: Record<str
   async function measureRfb() {
     const mv = fieldNumber(measureVref);
     const result = await ask(ds('rfbMeasure'), { command: 'rfb_measure', ...(mv !== null ? { vref_mv: mv } : {}) });
+    if (result) setUsbPowerWarning(rfbMeasuredOnUsbPower(result));
     if (result && Array.isArray(result.rows)) setRfbRows(result.rows as RfbRow[]);
   }
 
   async function applyMode() {
-    if (modeDraft !== 'raw' && !rfbValid) return;
+    if (modeDraft !== 'raw' && !calibrated) return;
     if (modeDraft === modeNow) return;
     await ask(ds('rangeApply'), { command: 'set_range', mode: modeDraft });
   }
@@ -228,6 +236,7 @@ export function VrefCards({ status, disabled, busy, send }: { status: Record<str
   if (vref.supported !== true) return null;
   return (
     <Card title={ds('vrefTitle')} copy={ds('vrefCopy')}>
+      {usbPowerWarning ? <Notice>{ds('rfbUsbPowerWarning')}</Notice> : null}
       {error ? (
         <div role="alert">
           <Notice kind="error">{error}</Notice>
@@ -270,12 +279,12 @@ export function VrefCards({ status, disabled, busy, send }: { status: Record<str
                 label={ds('rangeMode')}
                 value={modeDraft}
                 disabled={working}
-                options={RANGE_MODES.map((mode) => ({ value: mode, label: ds(`rangeModeShort_${mode}`), disabled: mode !== 'raw' && !rfbValid }))}
+                options={RANGE_MODES.map((mode) => ({ value: mode, label: ds(`rangeModeShort_${mode}`), disabled: mode !== 'raw' && !calibrated }))}
                 onChange={setModeDraft}
                 classic={
                   <Select id={id} value={modeDraft} disabled={working} onChange={(e) => setModeDraft(e.target.value as RangeMode)}>
                     {RANGE_MODES.map((mode) => (
-                      <option key={mode} value={mode} disabled={mode !== 'raw' && !rfbValid}>
+                      <option key={mode} value={mode} disabled={mode !== 'raw' && !calibrated}>
                         {ds(`rangeModeShort_${mode}`)}
                       </option>
                     ))}
@@ -288,14 +297,14 @@ export function VrefCards({ status, disabled, busy, send }: { status: Record<str
             <button
               className="button primary"
               type="button"
-              disabled={working || modeDraft === modeNow || (modeDraft !== 'raw' && !rfbValid)}
+              disabled={working || modeDraft === modeNow || (modeDraft !== 'raw' && !calibrated)}
               onClick={() => void applyMode()}
             >
               {running('set_range') ? t('running') : ds('rangeApply')}
             </button>
           </div>
         </div>
-        {!rfbValid ? (
+        {!calibrated ? (
           <div className="vref-needs-rfb">
             <Notice>{ds('rangeNeedsRfb')}</Notice>
             <button className="button" type="button" disabled={working} onClick={() => void measureRfb()}>

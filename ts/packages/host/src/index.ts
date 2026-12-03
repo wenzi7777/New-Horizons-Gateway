@@ -3,7 +3,7 @@ export * from './contract';
 export * from './nativeApi';
 export { AppHost, type AppHostOptions, type HostDocuments, COMMAND_RESULT_TIMEOUT_MS, DEFAULT_VERSION, DISCOVERY_PORT, RingLogger, resultOutcome, STREAM_PORT } from './host';
 export { FetchHttp, HostClock, NativeUdpSocket, NoUpdateControl, noAutoApplier, RelayUpstream, RnWsConnector } from './adapters';
-export { quickCommandPayload, TARE_DURATION_MS } from './commands';
+export { quickCommandPayload, rfbMeasuredOnUsbPower, TARE_DURATION_MS } from './commands';
 export { NativeJsonStore, NativeRecordingSink, NHRAW_SUFFIX, PATHS } from './files';
 export { dict, num, plainJson, str } from './plainJson';
 export { RawCaptures, rawPaths, type RawSidecar } from './rawCaptures';

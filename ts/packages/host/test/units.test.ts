@@ -98,6 +98,8 @@ describe('views', () => {
       autoSteps: 0,
       leakCompensation: true,
       rfbMeasuredRows: 3,
+      calTableRows: null,
+      calibrated: true,
       rfbRows: 4,
       rfbMedianOhm: 20010,
       rfbStatus: ['ok', 'no_feedback', 'ok', 'ok'],

@@ -185,6 +185,8 @@ export function vrefOf(status: Record<string, unknown>): VrefView | null {
   const measured = table.filter((v) => v > 0).sort((a, b) => a - b);
   const rfbStatus = Array.isArray(range.rfb_status) ? range.rfb_status.map((v) => (typeof v === 'string' ? v : 'unknown')) : [];
   const mv = vref.ok === false ? null : num(vref.mv);
+  const rfbMeasuredRows = Math.max(measured.length, int(range.rfb_known_rows) ?? 0);
+  const calTableRows = int(range.cal_table_rows);
   return {
     mv,
     zone: vrefZone(mv, mode),
@@ -194,7 +196,9 @@ export function vrefOf(status: Record<string, unknown>): VrefView | null {
     autoCeilingMv: num(range.auto_ceiling_mv),
     autoSteps: int(range.auto_steps),
     leakCompensation: range.leak_compensation !== false,
-    rfbMeasuredRows: Math.max(measured.length, int(range.rfb_known_rows) ?? 0),
+    rfbMeasuredRows,
+    calTableRows,
+    calibrated: calTableRows !== null ? calTableRows > 0 : rfbMeasuredRows > 0,
     rfbRows: table.length,
     rfbMedianOhm: measured[Math.floor(measured.length / 2)] ?? null,
     rfbStatus,

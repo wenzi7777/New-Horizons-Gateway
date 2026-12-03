@@ -121,6 +121,11 @@ export interface VrefView {
   leakCompensation: boolean;
   /** Rows with a measured Rfb, of `rfbRows`; the range modes need at least one. */
   rfbMeasuredRows: number;
+  /** Rows with rfb_measure's per-Vref calibration table (null: firmware before it). */
+  calTableRows: number | null;
+  /** The range modes (conductance, smart Vref) are available: a calibration
+   *  table, or on firmware before it a measured Rfb. */
+  calibrated: boolean;
   rfbRows: number;
   rfbMedianOhm: number | null;
   /** rfb_measure's finding per row ('ok', 'no_feedback', ...; 'unknown' = never measured). */

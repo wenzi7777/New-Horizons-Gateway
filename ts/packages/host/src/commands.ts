@@ -51,3 +51,17 @@ export function quickCommandPayload(command: QuickCommand): Record<string, unkno
       return { command: 'set_mag_calibration', clear: true };
   }
 }
+
+/**
+ * rfb_measure's reply says it ran on USB power (firmware v2.6+: `usb_power`, or the
+ * `usb_power_connected` warning). USB power shifts the readings by a few mV, so a
+ * table measured that way reads small signals several percent off on the battery.
+ * Takes the reply as the engine hands it over (the device's `data`, or a wrapper of it).
+ */
+export function rfbMeasuredOnUsbPower(reply: unknown): boolean {
+  const outer = reply && typeof reply === 'object' ? (reply as Record<string, unknown>) : {};
+  const inner = outer.data && typeof outer.data === 'object' ? (outer.data as Record<string, unknown>) : {};
+  return [outer, inner].some(
+    (item) => item.usb_power === true || (Array.isArray(item.warnings) && item.warnings.includes('usb_power_connected')),
+  );
+}

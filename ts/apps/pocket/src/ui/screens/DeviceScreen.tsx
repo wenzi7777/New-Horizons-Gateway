@@ -16,7 +16,7 @@ import {
 } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { boardArtFor } from '@nhgw/host';
+import { boardArtFor, rfbMeasuredOnUsbPower } from '@nhgw/host';
 
 import type { QuickCommand, RangeMode, VrefZone } from '../../host/contract';
 import { errorText } from '../../i18n/strings';
@@ -164,6 +164,21 @@ export function DeviceScreen({ uid }: { uid: string }) {
   const name = device.displayName;
   const offline = !device.online;
   const maintenance = device.mode === 'maintenance';
+
+  // Calibration: done, or done on USB power (the table may then be off on the battery).
+  const measureRfb = async () => {
+    setBusy('rfb_measure');
+    try {
+      const outcome = await store.run(uid, { kind: 'rfb_measure' });
+      if (!outcome.ok) toast.show(t('actionFailed', { error: errorText(locale, outcome.message) }), 'danger');
+      else if (rfbMeasuredOnUsbPower(outcome.data)) toast.show(t('rfbUsbPowerWarning'), 'danger');
+      else toast.show(t('rfbMeasured'));
+    } catch (error) {
+      toast.show(t('actionFailed', { error: String((error as Error)?.message ?? error) }), 'danger');
+    } finally {
+      setBusy(null);
+    }
+  };
 
   const run = async (key: CommandKey, command: QuickCommand, ask?: ConfirmOptions, done?: string) => {
     if (ask && !(await confirm(ask))) return;
@@ -413,7 +428,7 @@ export function DeviceScreen({ uid }: { uid: string }) {
                 value={modeDraft}
                 disabled={offline || busy === 'range_mode'}
                 onChange={(value) => {
-                  if (value !== 'raw' && device.vref && device.vref.rfbMeasuredRows === 0) {
+                  if (value !== 'raw' && device.vref && !device.vref.calibrated) {
                     toast.show(t('rangeNeedsRfb'), 'danger');
                     return;
                   }
@@ -427,6 +442,7 @@ export function DeviceScreen({ uid }: { uid: string }) {
                     ? t('rangeReadingConductanceHint')
                     : t('rangeReadingAutoHint', { ceil: device.vref.autoCeilingMv ?? 700 })}
               </Caption>
+              {!device.vref.calibrated ? <Caption>{t('rangeNeedsRfb')}</Caption> : null}
               <Button
                 label={t('onOffApply')}
                 variant="primary"
@@ -442,7 +458,7 @@ export function DeviceScreen({ uid }: { uid: string }) {
               icon={Gauge}
               busy={busy === 'rfb_measure'}
               disabled={offline}
-              onPress={() => run('rfb_measure', { kind: 'rfb_measure' }, undefined, t('rfbMeasured'))}
+              onPress={() => void measureRfb()}
             />
             <Divider inset={48} />
             <ActionRow
