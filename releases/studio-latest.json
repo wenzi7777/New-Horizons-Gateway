@@ -1,51 +1,27 @@
 {
-  "version": "v2.16.0",
-  "notes_url": "https://raw.githubusercontent.com/wenzi7777/New-Horizons-Gateway/studio-v2.16.0/releases/notes/studio-v2.16.0.md",
-  "released_at": "2026-12-02T07:50:14.224Z",
+  "version": "v2.17.0",
+  "notes_url": "https://raw.githubusercontent.com/wenzi7777/New-Horizons-Gateway/studio-v2.17.0/releases/notes/studio-v2.17.0.md",
+  "released_at": "2026-12-03T17:30:21.338Z",
   "assets": {
     "darwin-arm64": {
-      "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.16.0/NH-Studio-2.16.0-mac-arm64.dmg",
-      "sha256": "73c5f3b2e84f334c0836838703122fde50926baa214db444b3a6520363524035",
-      "size": 122813789,
-      "virustotal": {
-        "url": "https://www.virustotal.com/gui/file/73c5f3b2e84f334c0836838703122fde50926baa214db444b3a6520363524035",
-        "malicious": 0,
-        "suspicious": 0,
-        "scanned_at": "2026-12-02T07:42:41.960Z"
-      }
+      "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.17.0/NH-Studio-2.17.0-mac-arm64.dmg",
+      "sha256": "70ec8db9cc77877f7a885b2dc4fbcf78aa3d616bc94c71e6ff8007b6188f4da0",
+      "size": 122815218
     },
     "darwin-x64": {
-      "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.16.0/NH-Studio-2.16.0-mac-x64.dmg",
-      "sha256": "b75c85c0b9829727c7c25ade5ef22d9e8081231e6551932b9ad9f20521cf157e",
-      "size": 128540072,
-      "virustotal": {
-        "url": "https://www.virustotal.com/gui/file/b75c85c0b9829727c7c25ade5ef22d9e8081231e6551932b9ad9f20521cf157e",
-        "malicious": 0,
-        "suspicious": 0,
-        "scanned_at": "2026-12-02T07:43:13.888Z"
-      }
+      "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.17.0/NH-Studio-2.17.0-mac-x64.dmg",
+      "sha256": "f98f508567deb9804055f1e798d5ffeb60db0879bc14fe0876c73d04e8b41b0b",
+      "size": 128541403
     },
     "win32-x64": {
-      "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.16.0/NH-Studio-2.16.0-win-x64.exe",
-      "sha256": "8624bee35bd3360492b65d98b0ef21457393ec24b8929e4dd8769557d495db9d",
-      "size": 123036757,
-      "virustotal": {
-        "url": "https://www.virustotal.com/gui/file/8624bee35bd3360492b65d98b0ef21457393ec24b8929e4dd8769557d495db9d",
-        "malicious": 0,
-        "suspicious": 0,
-        "scanned_at": "2026-12-02T07:43:45.918Z"
-      }
+      "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.17.0/NH-Studio-2.17.0-win-x64.exe",
+      "sha256": "e63b3749d198c88a9f447b0855a1ab09c9c5ed20d793e98395b07818749f0577",
+      "size": 123037283
     },
     "linux-x64": {
-      "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.16.0/NH-Studio-2.16.0-linux-x86_64.AppImage",
-      "sha256": "dac8b3b606a01fb8488d4da9b7bac11c68f3e656f85918d242faf82d07f173b5",
-      "size": 127725483,
-      "virustotal": {
-        "url": "https://www.virustotal.com/gui/file/dac8b3b606a01fb8488d4da9b7bac11c68f3e656f85918d242faf82d07f173b5",
-        "malicious": 0,
-        "suspicious": 0,
-        "scanned_at": "2026-12-02T07:42:09.910Z"
-      }
+      "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.17.0/NH-Studio-2.17.0-linux-x86_64.AppImage",
+      "sha256": "7ee8ada136bfce82b96118a2a682f1eb5f252384038b39122a0fa5f6eb41cf5b",
+      "size": 127725550
     }
   }
 }

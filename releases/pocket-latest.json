@@ -1,18 +1,12 @@
 {
-  "version": "v2.16.0",
-  "notes_url": "https://raw.githubusercontent.com/wenzi7777/New-Horizons-Gateway/studio-v2.16.0/releases/notes/studio-v2.16.0.md",
-  "released_at": "2026-12-02T07:50:14.761Z",
+  "version": "v2.17.0",
+  "notes_url": "https://raw.githubusercontent.com/wenzi7777/New-Horizons-Gateway/studio-v2.17.0/releases/notes/studio-v2.17.0.md",
+  "released_at": "2026-12-03T17:30:21.758Z",
   "assets": {
     "android": {
-      "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.16.0/nh-pocket-v2.16.0.apk",
-      "sha256": "67e1802b00fa2c7497121ff9545b156e9741a1d8ff27814c2c210bc504838ebc",
-      "size": 104932173,
-      "virustotal": {
-        "url": "https://www.virustotal.com/gui/file/67e1802b00fa2c7497121ff9545b156e9741a1d8ff27814c2c210bc504838ebc",
-        "malicious": 0,
-        "suspicious": 0,
-        "scanned_at": "2026-12-02T07:46:37.263Z"
-      }
+      "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.17.0/nh-pocket-v2.17.0.apk",
+      "sha256": "4bb266d75c30fb31e599d1cbd23fa61846bf526703024ffb52580abab7b0957b",
+      "size": 104934293
     }
   }
 }
