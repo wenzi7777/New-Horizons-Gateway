@@ -6,22 +6,46 @@
     "darwin-arm64": {
       "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.17.0/NH-Studio-2.17.0-mac-arm64.dmg",
       "sha256": "70ec8db9cc77877f7a885b2dc4fbcf78aa3d616bc94c71e6ff8007b6188f4da0",
-      "size": 122815218
+      "size": 122815218,
+      "virustotal": {
+        "url": "https://www.virustotal.com/gui/file/70ec8db9cc77877f7a885b2dc4fbcf78aa3d616bc94c71e6ff8007b6188f4da0",
+        "malicious": 0,
+        "suspicious": 0,
+        "scanned_at": "2026-12-03T17:36:31.298Z"
+      }
     },
     "darwin-x64": {
       "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.17.0/NH-Studio-2.17.0-mac-x64.dmg",
       "sha256": "f98f508567deb9804055f1e798d5ffeb60db0879bc14fe0876c73d04e8b41b0b",
-      "size": 128541403
+      "size": 128541403,
+      "virustotal": {
+        "url": "https://www.virustotal.com/gui/file/f98f508567deb9804055f1e798d5ffeb60db0879bc14fe0876c73d04e8b41b0b",
+        "malicious": 0,
+        "suspicious": 0,
+        "scanned_at": "2026-12-03T17:38:51.855Z"
+      }
     },
     "win32-x64": {
       "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.17.0/NH-Studio-2.17.0-win-x64.exe",
       "sha256": "e63b3749d198c88a9f447b0855a1ab09c9c5ed20d793e98395b07818749f0577",
-      "size": 123037283
+      "size": 123037283,
+      "virustotal": {
+        "url": "https://www.virustotal.com/gui/file/e63b3749d198c88a9f447b0855a1ab09c9c5ed20d793e98395b07818749f0577",
+        "malicious": 0,
+        "suspicious": 0,
+        "scanned_at": "2026-12-03T17:41:42.974Z"
+      }
     },
     "linux-x64": {
       "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.17.0/NH-Studio-2.17.0-linux-x86_64.AppImage",
       "sha256": "7ee8ada136bfce82b96118a2a682f1eb5f252384038b39122a0fa5f6eb41cf5b",
-      "size": 127725550
+      "size": 127725550,
+      "virustotal": {
+        "url": "https://www.virustotal.com/gui/file/7ee8ada136bfce82b96118a2a682f1eb5f252384038b39122a0fa5f6eb41cf5b",
+        "malicious": 0,
+        "suspicious": 0,
+        "scanned_at": "2026-12-03T17:34:10.773Z"
+      }
     }
   }
 }

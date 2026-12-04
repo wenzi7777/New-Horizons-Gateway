@@ -6,7 +6,13 @@
     "android": {
       "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.17.0/nh-pocket-v2.17.0.apk",
       "sha256": "4bb266d75c30fb31e599d1cbd23fa61846bf526703024ffb52580abab7b0957b",
-      "size": 104934293
+      "size": 104934293,
+      "virustotal": {
+        "url": "https://www.virustotal.com/gui/file/4bb266d75c30fb31e599d1cbd23fa61846bf526703024ffb52580abab7b0957b",
+        "malicious": 0,
+        "suspicious": 0,
+        "scanned_at": "2026-12-03T17:44:33.658Z"
+      }
     }
   }
 }
