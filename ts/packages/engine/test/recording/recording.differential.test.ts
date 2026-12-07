@@ -130,7 +130,7 @@ describe.skipIf(!hasPython)('recording, differential against the Desktop backend
     // Raw JSON text, so floats such as 20000.0 reach both sides as written.
     const v20 = (mode: string, mv: string) =>
       FULL_STATUS.slice(0, -1) +
-      `, "vref": {"supported": true, "ok": true, "mv": ${mv}}, "range": {"mode": "${mode}", "output_unit": "${mode === 'raw' ? 'mV' : 'uS'}", "auto": ${mode === 'auto'}, "leak_compensation": true, "rfb_ohm": [20010.5, 0], "offset_mv": [3.25, 0.0], "rfb_status": ["ok", "no_feedback"]}}`;
+      `, "vref": {"supported": true, "ok": true, "mv": ${mv}}, "range": {"mode": "${mode}", "output_unit": "${mode === 'raw' ? 'mV' : 'uS'}", "auto": ${mode === 'auto'}, "leak_compensation": true, "adc_linearization": ${mode !== 'raw'}, "rfb_ohm": [20010.5, 0], "offset_mv": [3.25, 0.0], "rfb_status": ["ok", "no_feedback"]}}`;
     s.setKnowledge({ status: v20('raw', '330') }, true);
     for (let i = 4; i <= 6; i++) frame(i);
     s.setKnowledge({ status: v20('auto', '264.0') }, true);

@@ -95,6 +95,7 @@ function rangeMeta(status: Dict): Dict | null {
     auto: typeof range.auto === 'boolean' ? range.auto : null,
     vref_mv: known(vref.mv),
     leak_compensation: typeof range.leak_compensation === 'boolean' ? range.leak_compensation : null,
+    adc_linearization: typeof range.adc_linearization === 'boolean' ? range.adc_linearization : null,
     rfb_ohm: Array.isArray(range.rfb_ohm) ? deepCopy(range.rfb_ohm) : null,
     offset_mv: Array.isArray(range.offset_mv) ? deepCopy(range.offset_mv) : null,
     rfb_status: Array.isArray(range.rfb_status) ? deepCopy(range.rfb_status) : null,
@@ -275,6 +276,7 @@ export class RecordingMeta {
     ['range', 'output_unit'],
     ['range', 'auto'],
     ['range', 'leak_compensation'],
+    ['range', 'adc_linearization'],
   ];
 
   private readonly sink: RecordingFileSink;
