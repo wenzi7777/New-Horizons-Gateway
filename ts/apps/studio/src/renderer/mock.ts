@@ -11,6 +11,7 @@ import type {
   DeviceView,
   HostStatus,
   LiveFrame,
+  StreamAppEvent,
   NearbyDeviceView,
   QuickCommand,
   RecordingSummary,
@@ -154,6 +155,7 @@ function deviceStatus(d: { uid: string; mode: string; hardwareModel: string; fir
       last_error: '',
     },
     stream_raw_adc: false,
+    dev_mode: false,
     stream_buffer: { enabled: true, mode: 'standard', depth_frames: 4 },
     battery: {
       gauge: 'max17048',
@@ -435,6 +437,23 @@ export class MockStudioApi implements StudioApi {
     };
   }
 
+  private readonly appEventListeners = new Map<string, Set<(events: StreamAppEvent[]) => void>>();
+
+  /** The mock streams no app events of its own; emitMockAppEvents feeds a console under test. */
+  subscribeAppEvents(uid: string, listener: (events: StreamAppEvent[]) => void): () => void {
+    let set = this.appEventListeners.get(uid);
+    if (!set) {
+      set = new Set();
+      this.appEventListeners.set(uid, set);
+    }
+    set.add(listener);
+    return () => void set?.delete(listener);
+  }
+
+  emitMockAppEvents(uid: string, events: StreamAppEvent[]): void {
+    for (const listener of this.appEventListeners.get(uid) ?? []) listener(events);
+  }
+
   /** One frame for `uid` now, or null when the device sends none (offline, maintenance). */
   frameFor(uid: string): LiveFrame | null {
     const d = this.find(uid);
@@ -581,6 +600,7 @@ export class MockStudioApi implements StudioApi {
       case 'mag':
       case 'mag_calibration':
       case 'mag_calibration_clear':
+      case 'dev_mode':
         return this.sendCommand(uid, quickCommandPayload(command));
     }
   }
@@ -661,6 +681,9 @@ export class MockStudioApi implements StudioApi {
           : { mode: payload.mode, offset: payload.offset, matrix: payload.matrix, field_ut: payload.field_ut, residual_pct: payload.residual_pct, calibrated_at_ms: payload.calibrated_at_ms, suspect: false, field_median_ut: payload.field_ut, interval_days: interval };
         return ok({ magnetometer: mag, message: payload.clear === true ? 'mag_calibration_cleared' : 'mag_calibration_stored' });
       }
+      case 'set_dev_mode':
+        s.dev_mode = payload.enabled === true;
+        return ok({ dev_mode: s.dev_mode });
       case 'set_raw_adc':
         s.stream_raw_adc = payload.enabled === true;
         return ok({ stream_raw_adc: s.stream_raw_adc });

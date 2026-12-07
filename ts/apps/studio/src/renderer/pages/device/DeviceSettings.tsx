@@ -31,6 +31,7 @@ import {
   filterAlphaValid,
   filterCommand,
   imuCommand,
+  devModeCommand,
   LOG_LEVELS,
   logClearCommand,
   logSettingsCommand,
@@ -158,7 +159,12 @@ export function DeviceSettings({ device, initialSection }: { device: DeviceView;
     ),
     // The device's apps (the Desktop's settings → Apps): its own command pipe,
     // since the live view polls and must not mark the page busy.
-    apps: <DeviceAppsSection device={device} />,
+    apps: (
+      <>
+        <DevModeCard device={device} disabled={disabled} busy={busy} send={send} />
+        <DeviceAppsSection device={device} />
+      </>
+    ),
     diagnostics: (
       <>
         <DeviceHealthCard device={device} disabled={disabled} busy={busy} send={send} />
@@ -404,6 +410,40 @@ function SaveRow({ dirty, disabled, running, onSave, onRevert, label }: { dirty:
         {running ? t('running') : (label ?? t('saveSetting'))}
       </button>
     </div>
+  );
+}
+
+// ---- Developer mode ----------------------------------------------------------------
+
+/**
+ * Developer mode (the Desktop's settings → Apps card): NH IDE may install and
+ * debug apps on the device, and app log() lines arrive as events. Persisted
+ * on the device.
+ */
+function DevModeCard({ device, disabled, busy, send }: { device: DeviceView; disabled: boolean; busy: string; send: Send }) {
+  const { t } = useStudio();
+  const ds = useDeviceSettingsT();
+  const supported = device.devMode !== undefined;
+  const on = device.devMode?.enabled === true;
+  const [draft, setDraft, dirty, reset] = useDraft(on);
+  const apply = async () => {
+    if ((await send(ds('devModeTitle'), devModeCommand(draft))).ok) reset();
+  };
+  return (
+    <Card
+      className="dev-mode-card"
+      title={<>{ds('devModeTitle')}{on ? <span className="dev-mode-badge">{ds('devModeBadge')}</span> : null}</>}
+      copy={ds('devModeCopy')}
+    >
+      {supported ? (
+        <>
+          <OnOffRow checked={draft} onChange={setDraft} title={ds('devModeTitle')} disabled={disabled} />
+          <SaveRow dirty={dirty} onRevert={reset} disabled={disabled || !dirty} running={busy === 'set_dev_mode'} label={t('apply')} onSave={() => void apply()} />
+        </>
+      ) : (
+        <p className="field-note">{ds('devModeUnsupported')}</p>
+      )}
+    </Card>
   );
 }
 

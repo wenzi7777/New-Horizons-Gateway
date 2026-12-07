@@ -1,6 +1,7 @@
 import { Stack, useRouter } from 'expo-router';
 import {
   Activity,
+  Bug,
   CircleDot,
   Cpu,
   Gauge,
@@ -52,6 +53,7 @@ import { syncErrorCode } from '../../host/sync';
 import { useTheme } from '../theme';
 import { ChoiceSegment } from '../components/ChoiceSegment';
 import { MagnetometerCard } from '../components/MagnetometerCard';
+import { DevModeCard } from '../components/DevModeCard';
 
 type CommandKey = QuickCommand['kind'] | 'release' | 'recording';
 
@@ -250,6 +252,7 @@ export function DeviceScreen({ uid }: { uid: string }) {
           {device.online ? <FpsCaption uid={uid} /> : null}
           {maintenance ? <Badge label={t('modeMaintenance')} tone="warning" icon={Wrench} /> : null}
           {recState.enabled ? <Badge label={t('recBadge')} tone="danger" solid /> : null}
+          {device.devMode?.enabled ? <Badge label={t('devModeBadge')} tone="warning" icon={Bug} /> : null}
         </View>
         {offline && device.lastSeenMs ? <Caption>{t('lastSeen', { time: formatDateTime(device.lastSeenMs, locale) })}</Caption> : null}
         {illustrated ? (shown ? <DeviceHero device={device} /> : <View style={{ height: HERO_PLACEHOLDER }} />) : null}
@@ -317,6 +320,12 @@ export function DeviceScreen({ uid }: { uid: string }) {
         busy={busy === 'mag' || busy === 'mag_calibration_clear'}
         run={(command) => run(command.kind, command)}
         confirmClear={() => confirm({ title: t('magCalClear'), message: t('magCalClearConfirm'), confirmLabel: t('magCalClear'), destructive: true })}
+      />
+
+      <DevModeCard
+        device={device}
+        busy={busy === 'dev_mode'}
+        run={(command) => run(command.kind, command)}
       />
 
       <SectionHeader title={t('quickActions')} />

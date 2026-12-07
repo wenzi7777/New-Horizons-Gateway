@@ -92,6 +92,16 @@ export interface DeviceView {
    * boards without one.
    */
   magnetometer?: MagnetometerView;
+  /**
+   * Developer mode (status `dev_mode`), on firmware that has it: NH IDE may
+   * install and debug apps on the device, and app log() lines arrive as
+   * `log` events. Absent on older firmware.
+   */
+  devMode?: DevModeView;
+}
+
+export interface DevModeView {
+  enabled: boolean;
 }
 
 export interface MagnetometerView {
@@ -143,6 +153,21 @@ export interface NearbyDeviceView {
   /** Set when the device said it is attached to another relay; adopting it takes it over from there. */
   attachedTo: string;
   lastSeenMs: number;
+}
+
+/**
+ * One app event from the device's stream (the app_event TLV), in the shape the
+ * `app_events` command reports: what NH IDE's console shows live.
+ */
+export interface StreamAppEvent {
+  /** Device-wide event sequence (gaps = events the stream lost; repair with app_events {since_seq}). */
+  seq: number;
+  frame_seq: number;
+  ms: number;
+  app: string;
+  event: string;
+  detail: string;
+  value?: number;
 }
 
 export interface LiveFrame {
@@ -246,7 +271,9 @@ export type QuickCommand =
   | { kind: 'mag'; enabled?: boolean; calIntervalDays?: number }
   /** Store a calibration from the wizard; nowMs is the host's wall clock (calibrated_at_ms). */
   | { kind: 'mag_calibration'; calibration: MagCalibration; nowMs: number }
-  | { kind: 'mag_calibration_clear' };
+  | { kind: 'mag_calibration_clear' }
+  /** Developer mode: the device's debug port for the nhos CLI (persisted on the device). */
+  | { kind: 'dev_mode'; enabled: boolean };
 
 /** The engine's full record of one device and its last status (plain JSON), for settings pages. */
 export interface DeviceDetail {
@@ -275,6 +302,12 @@ export interface HostStore {
 
   /** Live frames for one device, at most ~20 per second. */
   subscribeLive(uid: string, listener: (frame: LiveFrame) => void): () => void;
+  /**
+   * Every app event the device streams, as it arrives -- never throttled or
+   * coalesced (a dropped event is a lost log line or fault). Called once per
+   * frame that carries events.
+   */
+  subscribeAppEvents(uid: string, listener: (events: StreamAppEvent[]) => void): () => void;
 
   start(): Promise<void>;
   stop(): Promise<void>;

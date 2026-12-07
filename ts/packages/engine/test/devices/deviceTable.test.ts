@@ -489,6 +489,16 @@ describe('a setting reply updates the status (test_setting_reply_status)', () =>
     expect(status().vref!.vref_mv).toBe(330);
   });
 
+  it('a set_dev_mode reply updates the top-level dev_mode field', () => {
+    const { h, status } = seeded();
+    h.service.table.recordResult(UID, {
+      command: 'set_dev_mode', status: 'ok', ok: true,
+      data: { dev_mode: true },
+    });
+    h.service.table.recordResult(UID, { command: 'battery_status', status: 'ok', ok: true, data: { percent: 100 } });
+    expect(status().dev_mode).toBe(true);
+  });
+
   it('a refused command changes nothing', () => {
     const { h, status } = seeded();
     h.service.table.recordResult(UID, { command: 'set_range', status: 'error', ok: false, message: 'range_rfb_required', data: { range: { mode: 'raw' } } });

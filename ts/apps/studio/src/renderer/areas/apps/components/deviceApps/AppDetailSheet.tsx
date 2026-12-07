@@ -4,7 +4,7 @@
 import { useEffect } from 'react';
 import { ArrowUpToLine, Pause, Play, RotateCcw, Store, Trash2, X } from 'lucide-react';
 
-import { type AppEventEntry, type AppLoadStats, type AppViewState, type DeviceApp, formatBytes, formatCpu, runtimeName } from '../../lib/deviceApps';
+import { type AppEventEntry, type AppLoadStats, type AppViewState, type DeviceApp, appEventView, formatBytes, formatCpu, formatFaultPc, runtimeName } from '../../lib/deviceApps';
 import { CAPABILITIES, DANGEROUS_CAPABILITIES } from '../../sdk/lib/index.mjs';
 import { useAppsT } from '../../strings';
 import { AppGlyph, AppSwitch, LoadBadge, LoadSparkline } from './AppParts';
@@ -132,7 +132,10 @@ export function AppDetailSheet({
                 {load.level === 'overloaded' ? <p className="dapps-sheet-note warning">{t('appsOverloadedHint')}</p> : null}
               </>
             ) : (
-              <p className={`dapps-sheet-note ${state}`}>{t(`appsHint_${state}`)}</p>
+              <p className={`dapps-sheet-note ${state}`}>
+                {t(`appsHint_${state}`)}
+                {state === 'faulted' && runtime?.faultPc != null ? <> <code>{formatFaultPc(runtime.faultPc)}</code></> : null}
+              </p>
             )}
             {contended.length ? <p className="dapps-sheet-note">{contended.map((entry) => t('appsRowShared', { row: entry.row, winner: entry.winner })).join(' ')}</p> : null}
           </section>
@@ -199,8 +202,9 @@ export function AppDetailSheet({
             <ol className="apps-events">
               {events.map((event, index) => {
                 const next = events[index + 1];
+                const view = appEventView(event);
                 return (
-                  <li key={event.seq}>
+                  <li key={event.seq} className={view.name === 'log' || view.name === 'fault' ? `apps-event-${view.name}` : undefined}>
                     <span className="mono muted">#{event.seq}</span>
                     <span className="mono muted" title={t('appEventGap')}>
                       {next ? formatGap(event.ms - next.ms) : ''}
@@ -208,9 +212,9 @@ export function AppDetailSheet({
                     <span className="mono muted" title={t('appEventFrame')}>
                       f{event.frameSeq}
                     </span>
-                    <strong>{event.event}</strong>
-                    {event.detail ? <span className="tag">{event.detail}</span> : null}
-                    {event.value !== undefined ? <em>{event.value}</em> : null}
+                    <strong>{view.name}</strong>
+                    {view.detail ? <span className={view.name === 'log' ? 'apps-event-log-text' : 'tag'}>{view.detail}</span> : null}
+                    {view.value ? <em>{view.value}</em> : null}
                   </li>
                 );
               })}

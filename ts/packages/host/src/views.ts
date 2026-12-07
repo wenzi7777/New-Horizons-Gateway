@@ -13,6 +13,8 @@ import type {
   RangeMode,
   VrefView,
   MagnetometerView,
+  DevModeView,
+  StreamAppEvent,
   VrefZone,
   HostSettings,
   RecordingSummary,
@@ -134,7 +136,18 @@ export function deviceView(entry: Record<string, unknown>, nowMono: number): Dev
     vref: vrefOf(status),
     pins: pinsOf(status),
     ...magnetometerField(status),
+    ...devModeField(status),
   };
+}
+
+/**
+ * status.dev_mode -> { devMode } on firmware that has it, else nothing.
+ * Top-level status fields: the engine merges status key by key, so a relay
+ * snapshot without them keeps the last value rather than flickering.
+ */
+export function devModeField(status: Record<string, unknown>): { devMode?: DevModeView } {
+  if (typeof status.dev_mode !== 'boolean') return {};
+  return { devMode: { enabled: status.dev_mode } };
 }
 
 /** status.magnetometer -> { magnetometer } on firmware with the switch, else nothing. */
@@ -267,6 +280,30 @@ export function nearbyView(item: Record<string, unknown>, attachedTo: string): N
 }
 
 /** A visualization_update's data; null when it carries no pressures. */
+/** A parsed frame's app_events (engine AppEvent, values possibly PyFloat) as plain JSON; [] when none. */
+export function streamAppEvents(data: Record<string, unknown>): StreamAppEvent[] {
+  const raw = data.app_events;
+  if (!Array.isArray(raw) || raw.length === 0) return [];
+  const out: StreamAppEvent[] = [];
+  for (const item of raw) {
+    const entry = dict(item);
+    const seq = int(entry.seq);
+    if (seq === null) continue;
+    const event: StreamAppEvent = {
+      seq,
+      frame_seq: int(entry.frame_seq) ?? 0,
+      ms: int(entry.ms) ?? 0,
+      app: str(entry.app),
+      event: str(entry.event),
+      detail: str(entry.detail),
+    };
+    const value = num(entry.value);
+    if (value !== null) event.value = value;
+    out.push(event);
+  }
+  return out;
+}
+
 export function liveFrame(uid: string, data: Record<string, unknown>, shape: { rows: number; cols: number } | null): LiveFrame | null {
   if (!Array.isArray(data.p)) return null;
   const values = (data.p as unknown[]).map((v) => num(v) ?? 0);

@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { CommandOutcome } from '../../src/shared/contract';
 import { categoriesOf, installBlocker, installMinFirmware, localised, satisfiesMinOs } from '../../src/renderer/areas/apps/lib/appLibrary';
-import { admissionBlocker, appErrorKey, budgetPercent, isUnknownCommand, mergeDeviceApps, needsRevive, parseAppEvents, parseAppList, parseAppResources, parseAppView, parsePackageList, runtimeName } from '../../src/renderer/areas/apps/lib/deviceApps';
+import { admissionBlocker, appErrorKey, budgetPercent, isUnknownCommand, mergeDeviceApps, needsRevive, appEventView, parseAppEvents, parseAppList, parseAppResources, parseAppView, parsePackageList, runtimeName } from '../../src/renderer/areas/apps/lib/deviceApps';
 import { withMaintenance } from '../../src/renderer/areas/apps/lib/deviceCommand';
 import { commandRunner, isMaintenance, outcomeResult, runAppInstall, type InstallStep } from '../../src/renderer/areas/apps/lib/deviceCommand';
 import { CHUNK_BYTES, MAX_USER_PATH, bytesToHex, hexToBytes, installAppPackage, readDeviceFile, writeDeviceFile, type CommandRunner } from '../../src/renderer/areas/apps/lib/deviceFileTransfer';
@@ -146,6 +146,19 @@ describe('CommandOutcome adapter', () => {
 });
 
 describe('device app state', () => {
+  it('reads fault_pc and shows log / fault events readably', () => {
+    const apps = parseAppList({ data: { apps: [
+      { name: 'steps', state: 'faulted', state_detail: { package: 'steps', vm: { fault: 'stack_overflow', fault_pc: 42 } } },
+      { name: 'ok', state: 'running', state_detail: { package: 'ok', vm: { fault: 'none' } } },
+    ] } });
+    expect(apps.map((a) => a.faultPc)).toEqual([42, null]);
+    const log = { seq: 1, ms: 0, frameSeq: 0, app: 'steps', event: 'log', detail: 'hello world', value: 3 };
+    expect(appEventView(log)).toEqual({ name: 'log', detail: 'hello world', detailClass: 'log', value: '3' });
+    const fault = { seq: 2, ms: 0, frameSeq: 0, app: 'steps', event: 'fault', detail: 'stack_overflow', value: 42 };
+    expect(appEventView(fault)).toEqual({ name: 'fault', detail: 'stack_overflow', detailClass: 'stack_overflow', value: 'pc 42' });
+    expect(appEventView({ ...log, event: 'pressed', detail: 'a b' }).detailClass).toBe('');
+  });
+
   it('parses app_list, packages and events (a v2.0.x device with slots)', () => {
     const apps = parseAppList({ data: { apps: [
       { name: 'slot0', state: 'running', budget_us: 1000, last_us: 250, state_detail: { package: 'steps', nodes: 5 } },

@@ -49,6 +49,8 @@ export function quickCommandPayload(command: QuickCommand): Record<string, unkno
       return magCalibrationPayload(command.calibration, command.nowMs);
     case 'mag_calibration_clear':
       return { command: 'set_mag_calibration', clear: true };
+    case 'dev_mode':
+      return { command: 'set_dev_mode', enabled: command.enabled };
   }
 }
 

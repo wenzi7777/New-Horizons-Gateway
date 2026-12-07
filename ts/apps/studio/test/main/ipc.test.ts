@@ -2,7 +2,7 @@
 // argument checks, coalesced snapshot pushes, throttled live frames, dialogs.
 import { describe, expect, it } from 'vitest';
 
-import type { LiveFrame, TimerPort } from '@nhgw/host';
+import type { LiveFrame, StreamAppEvent, TimerPort } from '@nhgw/host';
 
 import type { StudioSnapshot } from '../../src/shared/contract';
 import { CH } from '../../src/main/ipcChannels';
@@ -81,10 +81,11 @@ class FakeSender implements SenderLike {
 function makeBackend() {
   const listeners = new Set<() => void>();
   const live = new Map<string, Set<(frame: LiveFrame) => void>>();
+  const appEvents = new Map<string, Set<(events: StreamAppEvent[]) => void>>();
   const calls: unknown[][] = [];
   let version = 0;
   const ok = { ok: true, message: 'ok', data: null };
-  const backend: StudioBackend & { change(): void; frame(uid: string, n: number): void; calls: unknown[][]; liveCount(): number } = {
+  const backend: StudioBackend & { change(): void; frame(uid: string, n: number): void; appEvent(uid: string, seq: number): void; calls: unknown[][]; liveCount(): number; appEventCount(): number } = {
     calls,
     snapshot: () => ({ version: `v${version}`, settings: { dataFolder: '/data' } }) as unknown as StudioSnapshot,
     subscribe(listener) {
@@ -94,6 +95,12 @@ function makeBackend() {
     subscribeLive(uid, listener) {
       let set = live.get(uid);
       if (!set) live.set(uid, (set = new Set()));
+      set.add(listener);
+      return () => void set!.delete(listener);
+    },
+    subscribeAppEvents(uid, listener) {
+      let set = appEvents.get(uid);
+      if (!set) appEvents.set(uid, (set = new Set()));
       set.add(listener);
       return () => void set!.delete(listener);
     },
@@ -127,7 +134,11 @@ function makeBackend() {
     frame(uid, n) {
       for (const listener of live.get(uid) ?? []) listener({ uid, values: [n], rows: 1, cols: 1, timestampMs: n, fps: 60 });
     },
+    appEvent(uid, seq) {
+      for (const listener of appEvents.get(uid) ?? []) listener([{ seq, frame_seq: seq, ms: seq, app: 'demo', event: 'log', detail: `n=${seq}`, value: seq }]);
+    },
     liveCount: () => [...live.values()].reduce((sum, set) => sum + set.size, 0),
+    appEventCount: () => [...appEvents.values()].reduce((sum, set) => sum + set.size, 0),
   };
   return backend;
 }
@@ -164,7 +175,7 @@ function setup(overrides: Partial<DesktopPorts> = {}, trusted = true) {
 describe('registerStudioIpc', () => {
   it('registers every channel and removes them on dispose', () => {
     const { ipc, dispose } = setup();
-    const requests = Object.entries(CH).filter(([key]) => !['snapshotPush', 'liveFrame'].includes(key)).map(([, channel]) => channel);
+    const requests = Object.entries(CH).filter(([key]) => !['snapshotPush', 'liveFrame', 'appEvents'].includes(key)).map(([, channel]) => channel);
     expect([...ipc.handlers.keys()].sort()).toEqual(requests.sort());
     dispose();
     expect(ipc.handlers.size).toBe(0);
@@ -206,6 +217,24 @@ describe('registerStudioIpc', () => {
     expect(backend.liveCount()).toBe(1);
     win.destroy();
     expect(backend.liveCount()).toBe(0);
+  });
+
+  it('sends every app event batch at once, never throttled, and stops on unsubscribe or window close', async () => {
+    const { ipc, backend } = setup();
+    const win = new FakeSender(1);
+    const id = (await ipc.invoke(win, CH.appEventsSubscribe, UID.toLowerCase())) as number;
+    // 200 batches in the same instant: a latest-only throttle would keep one.
+    for (let seq = 1; seq <= 200; seq++) backend.appEvent(UID, seq);
+    const pushes = win.of(CH.appEvents);
+    expect(pushes).toHaveLength(200);
+    expect(pushes.map((item) => (item.args[1] as StreamAppEvent[])[0]!.seq)).toEqual(Array.from({ length: 200 }, (_, i) => i + 1));
+    expect(pushes[0]!.args[0]).toBe(id);
+    await ipc.invoke(win, CH.appEventsUnsubscribe, id);
+    expect(backend.appEventCount()).toBe(0);
+    await ipc.invoke(win, CH.appEventsSubscribe, UID);
+    expect(backend.appEventCount()).toBe(1);
+    win.destroy();
+    expect(backend.appEventCount()).toBe(0);
   });
 
   it('checks arguments before they reach the host', async () => {

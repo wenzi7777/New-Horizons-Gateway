@@ -461,3 +461,16 @@
 }
 
 .status-pill.danger { color: var(--danger); background: color-mix(in srgb, var(--danger) 9%, var(--panel-solid)); border-color: color-mix(in srgb, var(--danger) 22%, transparent); }
+
+/* Developer mode: the debug port is open to the whole network. */
+.dev-mode-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--warning) 16%, transparent);
+  color: var(--warning);
+  font-size: 12px;
+  font-weight: 600;
+  vertical-align: middle;
+}

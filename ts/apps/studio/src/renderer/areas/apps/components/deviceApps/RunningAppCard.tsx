@@ -1,6 +1,6 @@
 // One running app, the way a phone's app switcher shows it (the Desktop's
 // RunningAppCard.tsx): what it draws now, how busy it is, a switch that ends it.
-import { type AppLoadStats, type AppViewState, type DeviceApp, formatBytes, formatCpu, runtimeName } from '../../lib/deviceApps';
+import { type AppLoadStats, type AppViewState, type DeviceApp, formatBytes, formatCpu, formatFaultPc, runtimeName } from '../../lib/deviceApps';
 import { useAppsT } from '../../strings';
 import { CAPABILITIES } from '../../sdk/lib/index.mjs';
 import { LedDot, OledPanel, StripPixels } from '../IndicatorViews';
@@ -109,7 +109,10 @@ export function RunningAppCard({
           <LoadSparkline points={history} level={level} />
         </div>
       ) : (
-        <p className={`dapps-card-hint ${state}`}>{t(`appsHint_${state}`)}</p>
+        <p className={`dapps-card-hint ${state}`}>
+          {t(`appsHint_${state}`)}
+          {state === 'faulted' && app.runtime?.faultPc != null ? <> <code>{formatFaultPc(app.runtime.faultPc)}</code></> : null}
+        </p>
       )}
 
       <footer className="dapps-card-meta">

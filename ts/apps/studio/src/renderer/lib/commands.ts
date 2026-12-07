@@ -79,6 +79,11 @@ export function imuCommand(enabled: boolean): Payload {
   return { command: 'set_imu', enabled };
 }
 
+/** set_dev_mode: developer mode (the device's debug port for the nhos CLI); persisted on the device. */
+export function devModeCommand(enabled: boolean): Payload {
+  return { command: 'set_dev_mode', enabled };
+}
+
 /** set_mag: the magnetometer switch and/or its calibration reminder (days, 0 = never). */
 export function magCommand(options: { enabled?: boolean; calIntervalDays?: number }): Payload {
   const payload: Payload = { command: 'set_mag' };

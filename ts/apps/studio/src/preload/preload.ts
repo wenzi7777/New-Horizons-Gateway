@@ -4,12 +4,13 @@
 // inlines.
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
 
-import type { LiveFrame, StudioApi, StudioSnapshot } from '../shared/contract';
+import type { LiveFrame, StreamAppEvent, StudioApi, StudioSnapshot } from '../shared/contract';
 import { AREA_CALL, AREA_EVENT, type AreaName } from '../shared/areas';
 import { CH, WINDOW_CH } from '../main/ipcChannels';
 
 const snapshotListeners = new Set<(snapshot: StudioSnapshot) => void>();
 const liveListeners = new Map<number, (frame: LiveFrame) => void>();
+const appEventListeners = new Map<number, (events: StreamAppEvent[]) => void>();
 
 ipcRenderer.on(CH.snapshotPush, (_event: IpcRendererEvent, snapshot: StudioSnapshot) => {
   for (const listener of [...snapshotListeners]) listener(snapshot);
@@ -18,6 +19,35 @@ ipcRenderer.on(CH.snapshotPush, (_event: IpcRendererEvent, snapshot: StudioSnaps
 ipcRenderer.on(CH.liveFrame, (_event: IpcRendererEvent, id: number, frame: LiveFrame) => {
   liveListeners.get(id)?.(frame);
 });
+
+ipcRenderer.on(CH.appEvents, (_event: IpcRendererEvent, id: number, events: StreamAppEvent[]) => {
+  appEventListeners.get(id)?.(events);
+});
+
+/** subscribe/unsubscribe over invoke, for a push channel keyed by the id main assigns. */
+function keyedSubscription<L>(subscribe: string, unsubscribe: string, listeners: Map<number, L>, uid: string, listener: L): () => void {
+  let id: number | null = null;
+  let cancelled = false;
+  void invoke<number>(subscribe, uid).then(
+    (assigned) => {
+      if (cancelled) {
+        void invoke(unsubscribe, assigned);
+        return;
+      }
+      id = assigned;
+      listeners.set(assigned, listener);
+    },
+    () => undefined,
+  );
+  return () => {
+    cancelled = true;
+    if (id !== null) {
+      listeners.delete(id);
+      void invoke(unsubscribe, id);
+      id = null;
+    }
+  };
+}
 
 const areaListeners = new Set<{ area: AreaName; event: string; listener: (payload: unknown) => void }>();
 ipcRenderer.on(AREA_EVENT, (_event: IpcRendererEvent, area: AreaName, name: string, payload: unknown) => {
@@ -59,6 +89,7 @@ const api: StudioApi = {
       }
     };
   },
+  subscribeAppEvents: (uid, listener) => keyedSubscription(CH.appEventsSubscribe, CH.appEventsUnsubscribe, appEventListeners, uid, listener),
   updateSettings: (patch) => invoke(CH.updateSettings, patch),
   adopt: (uid) => invoke(CH.adopt, uid),
   release: (uid) => invoke(CH.release, uid),

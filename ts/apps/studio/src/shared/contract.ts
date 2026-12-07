@@ -11,6 +11,7 @@ import type {
   HostSettings,
   HostStatus,
   LiveFrame,
+  StreamAppEvent,
   NearbyDeviceView,
   QuickCommand,
   RecordingSummary,
@@ -26,6 +27,7 @@ export type {
   DeviceView,
   HostStatus,
   LiveFrame,
+  StreamAppEvent,
   DeviceDetail,
   HostSettings,
   NearbyDeviceView,
@@ -64,6 +66,8 @@ export interface StudioApi {
   onSnapshot(listener: (snapshot: StudioSnapshot) => void): () => void;
   /** Live frames for one device, ~30 per second at most. */
   subscribeLive(uid: string, listener: (frame: LiveFrame) => void): () => void;
+  /** Every app event the device streams, as it arrives (never throttled). */
+  subscribeAppEvents(uid: string, listener: (events: StreamAppEvent[]) => void): () => void;
 
   updateSettings(patch: Partial<StudioSettings>): Promise<void>;
   adopt(uid: string): Promise<CommandOutcome>;

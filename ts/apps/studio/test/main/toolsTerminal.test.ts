@@ -179,6 +179,13 @@ describe('DeviceCommandValidation', () => {
     expect(validateDeviceCommandPayload(compiled.payload).command).toBe('set_imu');
   });
 
+  it('set-dev-mode compiles and requires enabled', () => {
+    const compiled = compileTerminalCommand('set-dev-mode --enabled true');
+    expect(compiled.payload).toEqual({ command: 'set_dev_mode', enabled: true });
+    expect(validateDeviceCommandPayload(compiled.payload).command).toBe('set_dev_mode');
+    expect(() => compileTerminalCommand('set-dev-mode')).toThrow();
+  });
+
   it('set-stream-buffer compiles mode and enabled flag', () => {
     const compiled = compileTerminalCommand('set-stream-buffer --enabled true --mode extended');
     expect(compiled.payload).toEqual({ command: 'set_stream_buffer', enabled: true, mode: 'extended' });
@@ -279,7 +286,7 @@ describe('compileTerminalCommand error codes and edge cases', () => {
 
   it('every help example compiles and validates', () => {
     const items = terminalHelpItems();
-    expect(items.length).toBe(83);
+    expect(items.length).toBe(84);
     for (const item of items) {
       if (item.command === 'io-config') continue;
       expect(() => validateDeviceCommandPayload(compileTerminalCommand(item.example).payload), item.example).not.toThrow();

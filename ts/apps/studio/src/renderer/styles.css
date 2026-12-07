@@ -307,6 +307,7 @@ code, .mono { font-family: var(--mono); font-size: 12px; }
 }
 .tag.accent { background: var(--accent-soft); color: var(--accent); }
 .tag.waiting { background: color-mix(in srgb, var(--warning) 14%, transparent); color: var(--warning); }
+.tag.dev-mode { background: color-mix(in srgb, var(--warning) 16%, transparent); color: var(--warning); margin-left: 6px; }
 .tag.rec { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); letter-spacing: 0.04em; margin-left: 6px; }
 
 /* ── Notices ── */

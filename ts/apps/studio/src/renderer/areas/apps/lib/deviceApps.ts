@@ -58,6 +58,8 @@ export type InstalledApp = {
   framesSkipped: number;
   /** null on firmware before v2.1.0. */
   load: AppLoadStats | null;
+  /** Bytecode pc of the last fault (`fault_pc`); null when it has not faulted or the firmware does not say. */
+  faultPc: number | null;
 };
 
 export type AppPackageEntry = {
@@ -164,6 +166,13 @@ export function needsRevive(app: InstalledApp): boolean {
   return app.state === "killed";
 }
 
+/** `fault_pc` (firmware reports it under state_detail.vm once the app has faulted). */
+function faultPcOf(value: unknown): number | null {
+  if (value === undefined || value === null || value === "") return null;
+  const pc = num(value, Number.NaN);
+  return Number.isFinite(pc) ? pc : null;
+}
+
 export function parseAppList(result: Record<string, unknown> | null): InstalledApp[] {
   const data = asRecord(asRecord(result).data);
   const raw = data.apps ?? asRecord(result).apps;
@@ -196,6 +205,7 @@ export function parseAppList(result: Record<string, unknown> | null): InstalledA
       suspensions: num(vm.suspensions),
       framesSkipped: num(vm.frames_skipped),
       load: parseLoadStats(entry),
+      faultPc: faultPcOf(entry.fault_pc ?? vm.fault_pc ?? detail.fault_pc),
     };
   });
 }
@@ -374,6 +384,35 @@ export function parseAppEvents(result: Record<string, unknown> | null): AppEvent
   };
 }
 
+/** How one event reads in a list. */
+export type AppEventView = {
+  name: string;
+  /** Shown as text; a `log` event's is the app's own message. */
+  detail: string;
+  /** A CSS modifier for the detail tag, only for code-like details. */
+  detailClass: string;
+  value: string;
+};
+
+/** "pc 42": where an app faulted, in its bytecode (`fault` value / `fault_pc`). */
+export function formatFaultPc(pc: number): string {
+  return `pc ${pc}`;
+}
+
+/**
+ * `log` events carry the app's message as `detail` (free text, never a class
+ * name) and the logged number as `value`; `fault` events carry the pc.
+ */
+export function appEventView(event: AppEventEntry): AppEventView {
+  const value = event.value !== undefined ? String(event.value) : "";
+  if (event.event === "log") return { name: "log", detail: event.detail, detailClass: "log", value };
+  const detailClass = /^[a-z0-9_-]+$/i.test(event.detail) ? event.detail : "";
+  if (event.event === "fault") {
+    return { name: "fault", detail: event.detail, detailClass, value: event.value !== undefined ? formatFaultPc(event.value) : "" };
+  }
+  return { name: event.event, detail: event.detail, detailClass, value };
+}
+
 /** Percentage of its current allocation an app used on its last call. */
 export function budgetPercent(app: InstalledApp): number {
   if (!app.budgetUs) return 0;
@@ -549,4 +588,49 @@ export function isUnknownCommand(result: Record<string, unknown> | null): boolea
   const record = asRecord(result);
   return (record.status === "error" || record.ok === false) &&
     /unknown_command|unsupported/.test(str(record.error ?? record.message));
+}
+
+// --- app_list {outputs:<id>} (NH IDE variables) -----------------------------
+
+/** One node's value, named from the package's symbols (node-table order). */
+export type AppOutputValue = {
+  index: number;
+  name: string;
+  /** The node's op ("threshold", "let", ...). */
+  op: string;
+  type: "number" | "boolean";
+  result: number;
+  bool: boolean;
+};
+
+/**
+ * The per-node values of one app from `app_list {outputs:<id>}`: the entry
+ * whose name (or package) is `appId`, its `state_detail.outputs`, named by
+ * `symbols[i]` like the SDK simulator (`#i` past the end). Null when the
+ * device did not include outputs for that app.
+ */
+export function parseAppOutputs(
+  result: Record<string, unknown> | null,
+  appId: string,
+  symbols: readonly { name: string; type?: string }[] = [],
+): AppOutputValue[] | null {
+  const data = asRecord(asRecord(result).data);
+  const raw = data.apps ?? asRecord(result).apps;
+  if (!Array.isArray(raw)) return null;
+  const entry = raw.map(asRecord).find((item) => str(item.name) === appId || str(asRecord(item.state_detail).package) === appId);
+  if (!entry) return null;
+  const outputs = asRecord(entry.state_detail).outputs;
+  if (!Array.isArray(outputs)) return null;
+  return outputs.map((item, index) => {
+    const node = asRecord(item);
+    const symbol = symbols[index];
+    return {
+      index,
+      name: symbol?.name ?? `#${index}`,
+      op: str(node.op),
+      type: symbol?.type === "boolean" ? "boolean" : "number",
+      result: num(node.result),
+      bool: node.bool === true,
+    };
+  });
 }

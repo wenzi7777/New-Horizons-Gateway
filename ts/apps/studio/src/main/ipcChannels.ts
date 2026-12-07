@@ -9,6 +9,9 @@ export const CH = {
   unwatch: 'nh-studio:unwatch',
   liveSubscribe: 'nh-studio:live-subscribe',
   liveUnsubscribe: 'nh-studio:live-unsubscribe',
+  /** App events (NH IDE console): every one, pushed as it arrives -- not the latest-only live frame. */
+  appEventsSubscribe: 'nh-studio:app-events-subscribe',
+  appEventsUnsubscribe: 'nh-studio:app-events-unsubscribe',
   updateSettings: 'nh-studio:update-settings',
   adopt: 'nh-studio:adopt',
   release: 'nh-studio:release',
@@ -27,6 +30,7 @@ export const CH = {
   // pushes (main -> renderer)
   snapshotPush: 'nh-studio:snapshot-push',
   liveFrame: 'nh-studio:live-frame',
+  appEvents: 'nh-studio:app-events',
 } as const;
 
 export type Channel = (typeof CH)[keyof typeof CH];

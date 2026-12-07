@@ -1,6 +1,6 @@
-// App Studio (the Desktop's SdkPage): projects on the left, the editor (app.ts
-// with the NHOS TypeScript subset, or JSON) in the middle, Build / Emulator / Reference
-// on the right. Projects are files under <dataFolder>/apps/<project>/, saved
+// NH IDE (the Desktop's SdkPage; files and identifiers still say "studio"/"sdk"):
+// projects on the left, the editor (app.ts with the NHOS TypeScript subset, or
+// JSON) in the middle, Build / Emulator / Device / Reference on the right. Projects are files under <dataFolder>/apps/<project>/, saved
 // by the main process shortly after each edit; sources open through a file
 // dialog and the App Library, and leave through Export or Install.
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -40,10 +40,11 @@ import { useAppsT } from '../strings';
 import { AiPromptDialog } from './AiPromptDialog';
 import { BuildPanel } from './BuildPanel';
 import { CodeEditor, type CodeEditorHandle } from './CodeEditor';
+import { DevicePanel } from './DevicePanel';
 import { EmulatorPanel } from './EmulatorPanel';
 import { ReferencePanel } from './ReferencePanel';
 
-type Tab = 'build' | 'emulator' | 'reference';
+type Tab = 'build' | 'emulator' | 'device' | 'reference';
 
 const ANALYZE_DELAY_MS = 150;
 const SAVE_DELAY_MS = 400;
@@ -91,6 +92,8 @@ export default function StudioPage({ projectId, go }: { projectId: string | null
   const [aiRequest, setAiRequest] = useState('');
   const [markedLines, setMarkedLines] = useState<Set<number>>(() => new Set());
   const markLines = useCallback((lines: Set<number>) => setMarkedLines((current) => (current.size === 0 && lines.size === 0 ? current : lines)), []);
+  const [deviceMarkedLines, setDeviceMarkedLines] = useState<Set<number>>(() => new Set());
+  const markDeviceLines = useCallback((lines: Set<number>) => setDeviceMarkedLines((current) => (current.size === 0 && lines.size === 0 ? current : lines)), []);
 
   // Load the projects folder once; an empty folder starts with one flow app.
   useEffect(() => {
@@ -227,6 +230,7 @@ export default function StudioPage({ projectId, go }: { projectId: string | null
   const tabs: { id: Tab; label: string }[] = [
     { id: 'build', label: t('sdkTabBuild') },
     { id: 'emulator', label: t('sdkTabEmulator') },
+    { id: 'device', label: t('sdkTabDevice') },
     { id: 'reference', label: t('sdkTabReference') },
   ];
 
@@ -324,7 +328,7 @@ export default function StudioPage({ projectId, go }: { projectId: string | null
             language={active.kind === 'flow' ? 'ts' : 'json'}
             diagnostics={current ? analysis.diagnostics : []}
             symbols={lastGoodReport.current}
-            markedLines={tab === 'emulator' ? markedLines : undefined}
+            markedLines={tab === 'emulator' ? markedLines : tab === 'device' ? deviceMarkedLines : undefined}
             onChange={updateSource}
             ariaLabel={t('sdkEditor')}
           />
@@ -340,6 +344,19 @@ export default function StudioPage({ projectId, go }: { projectId: string | null
           </div>
           {tab === 'build' ? <BuildPanel project={active} analysis={analysis} target={target} onRevealLine={(line) => editorRef.current?.revealLine(line)} onSourceChange={updateSource} go={go} /> : null}
           {tab === 'emulator' ? <EmulatorPanel key={active.id} analysis={analysis} source={active.source} target={target} targets={targets} virtual={virtual} onVirtualChange={setVirtual} onSelectTarget={selectTarget} onMarkLines={markLines} /> : null}
+          {/* Kept mounted while another tab shows, so a debug session survives a look at Build. */}
+          <div hidden={tab !== 'device'}>
+            <DevicePanel
+              key={active.id}
+              analysis={analysis}
+              source={active.source}
+              filename={sourceFilename(active.kind)}
+              cellCount={cellCount}
+              onRevealLine={(line) => editorRef.current?.revealLine(line)}
+              onMarkLines={markDeviceLines}
+              go={go}
+            />
+          </div>
           {tab === 'reference' ? <ReferencePanel kind={active.kind} /> : null}
         </section>
       </div>

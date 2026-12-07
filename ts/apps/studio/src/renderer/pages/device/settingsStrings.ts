@@ -331,6 +331,10 @@ export const DEVICE_SETTINGS_STRINGS = defineAreaStrings(
     settingsSection_connection: "Connection",
     settingsSection_experimental: "Experimental",
     settingsSection_maintenance: "Maintenance",
+    devModeBadge: "Developer mode",
+    devModeTitle: "Developer mode",
+    devModeCopy: "Turn on to install and debug apps on this device from NH IDE; app log() lines appear as events.",
+    devModeUnsupported: "This firmware does not support developer mode yet.",
   },
   {
     actionButtonActionCopy_identify: "内蔵ステータス LED と有効な外部 LED を点滅させます。",
@@ -660,6 +664,10 @@ export const DEVICE_SETTINGS_STRINGS = defineAreaStrings(
     settingsSection_connection: "接続",
     settingsSection_experimental: "実験的",
     settingsSection_maintenance: "メンテナンス",
+    devModeBadge: "開発者モード",
+    devModeTitle: "開発者モード",
+    devModeCopy: "オンにすると NH IDE からこのデバイスに App をインストール・デバッグでき、App の log() がイベントとして表示されます。",
+    devModeUnsupported: "このファームウェアは開発者モードに未対応です。",
   },
   {
     actionButtonActionCopy_identify: "闪烁内置状态灯和已启用的外接 LED。",
@@ -989,6 +997,10 @@ export const DEVICE_SETTINGS_STRINGS = defineAreaStrings(
     settingsSection_connection: "连接",
     settingsSection_experimental: "实验性的",
     settingsSection_maintenance: "维护",
+    devModeBadge: "开发者模式",
+    devModeTitle: "开发者模式",
+    devModeCopy: "开启后可在 NH IDE 对此设备安装与调试 App，App 的 log() 会作为事件显示。",
+    devModeUnsupported: "此固件尚不支持开发者模式。",
   },
 );
 

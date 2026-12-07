@@ -177,6 +177,7 @@ describe('magnetometerHint', () => {
 describe('magnetometer quick commands', () => {
   it('builds set_mag and set_mag_calibration payloads', () => {
     expect(quickCommandPayload({ kind: 'mag', enabled: false })).toEqual({ command: 'set_mag', enabled: false });
+    expect(quickCommandPayload({ kind: 'dev_mode', enabled: true })).toEqual({ command: 'set_dev_mode', enabled: true });
     expect(quickCommandPayload({ kind: 'mag', calIntervalDays: 7 })).toEqual({ command: 'set_mag', cal_interval_days: 7 });
     expect(quickCommandPayload({ kind: 'mag_calibration_clear' })).toEqual({ command: 'set_mag_calibration', clear: true });
     const cal: MagCalibration = { mode: 'hard_iron', offset: [1, 2, 3], matrix: [...IDENTITY3], fieldUt: 47, residualPct: 1 };

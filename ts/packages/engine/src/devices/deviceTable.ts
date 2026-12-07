@@ -48,6 +48,9 @@ export const SETTING_REPLY_BLOCKS: readonly string[] = [
   'magnetometer',
 ];
 
+/** set_dev_mode's reply: the top-level status field it changes. */
+export const DEV_MODE_STATUS_FIELDS: readonly string[] = ['dev_mode'];
+
 export const CALIBRATION_STATUS_KEYS: readonly string[] = [
   'enabled', 'mode_active', 'session_active', 'complete', 'tare_complete', 'tare_enabled', 'output_mode',
   'unit', 'active_unit', 'unit_matches', 'draft_unit',
@@ -547,6 +550,13 @@ export class DeviceTable {
       for (const key of SETTING_REPLY_BLOCKS) {
         const value = has(inner, key) ? inner[key] : payload[key];
         if (isDict(value)) blocks[key] = value;
+      }
+      if (payload.command === 'set_dev_mode') {
+        // Developer mode is reported as top-level status fields, not a block.
+        for (const key of DEV_MODE_STATUS_FIELDS) {
+          if (has(inner, key)) blocks[key] = inner[key];
+          else if (has(payload, key)) blocks[key] = payload[key];
+        }
       }
       if (Object.keys(blocks).length > 0) {
         const statusPayload: Dict = { ...this.latestStatus.get(deviceUid)!, ...blocks };

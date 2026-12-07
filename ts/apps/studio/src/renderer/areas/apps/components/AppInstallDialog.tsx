@@ -28,9 +28,11 @@ type Props = {
   go: (path: string[]) => void;
   /** A device already chosen (the device's own Apps page): starts at confirm. */
   initialUid?: string;
+  /** Called after a successful install instead of showing "done" (NH IDE's Run on device). */
+  onInstalled?: (uid: string) => void;
 } & ({ entry: AppCatalogEntry; pkg?: undefined } | { pkg: AppPackage; entry?: undefined });
 
-export function AppInstallDialog({ entry, pkg, onClose, go, initialUid = '' }: Props) {
+export function AppInstallDialog({ entry, pkg, onClose, go, initialUid = '', onInstalled }: Props) {
   const t = useAppsT();
   const { api, snapshot, locale } = useStudio();
   const client = useMemo(() => appsApi(api), [api]);
@@ -97,6 +99,11 @@ export function AppInstallDialog({ entry, pkg, onClose, go, initialUid = '' }: P
         onProgress: setProgress,
         abortRef: abortRef.current,
       });
+      if (onInstalled) {
+        onClose();
+        onInstalled(device.uid);
+        return;
+      }
       setStage('done');
     } catch (caught) {
       setError(describe(errorCode(caught)));

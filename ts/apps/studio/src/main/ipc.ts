@@ -1,9 +1,10 @@
 // The StudioApi's main-process half, kept free of Electron so it can be
 // tested with a fake ipcMain: request handlers (argument checks, then the
 // controller), snapshot pushes coalesced to at most 4 per second per window,
-// and live frames at most 30 per second per subscription.
+// live frames at most 30 per second per subscription, and app events
+// unthrottled (each batch is sent as it arrives: none may be dropped).
 import { LatestThrottle, type TimerPort, realTimers } from '@nhgw/host';
-import type { CommandOutcome, LiveFrame, QuickCommand } from '@nhgw/host';
+import type { CommandOutcome, LiveFrame, QuickCommand, StreamAppEvent } from '@nhgw/host';
 
 import type { StudioSettings, StudioSnapshot } from '../shared/contract';
 import { CH } from './ipcChannels';
@@ -34,6 +35,7 @@ export interface StudioBackend {
   snapshot(): StudioSnapshot;
   subscribe(listener: () => void): () => void;
   subscribeLive(uid: string, listener: (frame: LiveFrame) => void): () => void;
+  subscribeAppEvents(uid: string, listener: (events: StreamAppEvent[]) => void): () => void;
   updateSettings(patch: Partial<StudioSettings>): Promise<void>;
   recordingPath(recordingId: string): string;
   exportTo(recordingId: string, destination: string): Promise<string>;
@@ -156,6 +158,7 @@ type Window = {
   sender: SenderLike;
   throttle: LatestThrottle<null> | null;
   live: Map<number, { off: () => void; throttle: LatestThrottle<LiveFrame> }>;
+  appEvents: Map<number, () => void>;
 };
 
 /** Registers every StudioApi handler; returns a function that removes them and stops all pushes. */
@@ -178,7 +181,7 @@ export function registerStudioIpc(ipc: IpcMainLike, backend: StudioBackend, desk
   const windowOf = (sender: SenderLike): Window => {
     let win = windows.get(sender.id);
     if (win === undefined) {
-      win = { sender, throttle: null, live: new Map() };
+      win = { sender, throttle: null, live: new Map(), appEvents: new Map() };
       windows.set(sender.id, win);
       const id = sender.id;
       sender.once('destroyed', () => dropWindow(id));
@@ -195,6 +198,7 @@ export function registerStudioIpc(ipc: IpcMainLike, backend: StudioBackend, desk
       sub.off();
       sub.throttle.close();
     }
+    for (const off of win.appEvents.values()) off();
   };
 
   const push = (win: Window) => {
@@ -246,6 +250,24 @@ export function registerStudioIpc(ipc: IpcMainLike, backend: StudioBackend, desk
       win!.live.delete(id as number);
       sub.off();
       sub.throttle.close();
+    },
+    [CH.appEventsSubscribe]: (event, uid) => {
+      const key = uidArg(uid);
+      const win = windowOf(event.sender);
+      const id = nextLiveId++;
+      const off = backend.subscribeAppEvents(key, (events) => {
+        if (win.sender.isDestroyed()) return dropWindow(win.sender.id);
+        win.sender.send(CH.appEvents, id, events);
+      });
+      win.appEvents.set(id, off);
+      return id;
+    },
+    [CH.appEventsUnsubscribe]: (event, id) => {
+      const win = windows.get(event.sender.id);
+      const off = typeof id === 'number' ? win?.appEvents.get(id) : undefined;
+      if (off === undefined) return;
+      win!.appEvents.delete(id as number);
+      off();
     },
     [CH.updateSettings]: (_event, patch) => backend.updateSettings(settingsArg(patch)),
     [CH.adopt]: (_event, uid) => backend.host.adopt(uidArg(uid)),

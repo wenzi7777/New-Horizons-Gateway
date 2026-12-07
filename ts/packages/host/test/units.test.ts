@@ -133,6 +133,12 @@ describe('views', () => {
     expect(deviceView({ device_uid: 'AABBCCDDEEFF' }, 0).displayName).toBe('NHOS-AABBCCDDEEFF');
   });
 
+  it('devMode only on firmware that reports dev_mode', () => {
+    expect(deviceView({ device_uid: 'AABBCCDDEEFF', last_status: {} }, 0).devMode).toBeUndefined();
+    expect(deviceView({ device_uid: 'AABBCCDDEEFF', last_status: { dev_mode: true } }, 0).devMode).toEqual({ enabled: true });
+    expect(deviceView({ device_uid: 'AABBCCDDEEFF', last_status: { dev_mode: false } }, 0).devMode).toEqual({ enabled: false });
+  });
+
   it('maps nearby items and live frames', () => {
     expect(nearbyView({ device_uid: 'AABBCCDDEEFF', device_name: '', addr: '10.0.0.2', last_findme_at: '2026-11-10T03:00:00+00:00' }, 'gw-lab')).toEqual({
       uid: 'AABBCCDDEEFF',

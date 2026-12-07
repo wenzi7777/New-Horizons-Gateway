@@ -116,6 +116,7 @@ export function DevicesPage({ route, navigate }: Props) {
                           <strong>{d.displayName}</strong>
                           {d.recording.enabled ? <span className="tag rec">{t('recBadge')}</span> : null}
                           {d.takenOver ? <span className="tag waiting">{t('takenOverTag')}</span> : null}
+                          {d.devMode?.enabled ? <span className="tag dev-mode" title={t('devModeTagTitle')}>{t('devModeTag')}</span> : null}
                         </span>
                         <span className="device-detail">
                           {d.takenOver
@@ -265,6 +266,11 @@ function DeviceDetail({ device, tab, section, navigate }: { device: DeviceView; 
             {device.uid} · {device.hardwareModel} · {device.firmwareVersion}
           </p>
         </div>
+        {device.devMode?.enabled ? (
+          <span className="tag dev-mode" title={t('devModeTagTitle')}>
+            {t('devModeTag')}
+          </span>
+        ) : null}
         <span className={`status-pill ${device.online ? 'live' : 'waiting'}`}>
           <StatusDot state={device.online ? 'online' : 'offline'} />
           {device.online ? t('deviceOnline') : t('deviceOffline')}

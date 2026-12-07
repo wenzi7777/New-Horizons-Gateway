@@ -36,6 +36,7 @@ import {
 import { commandRunner, isMaintenance, resultFailure, withMaintenance } from '../../lib/deviceCommand';
 import type { CommandRunner } from '../../lib/deviceFileTransfer';
 import { compareVersionCores } from '../../lib/versioning';
+import { useAdaptivePoll } from '../../lib/useAdaptivePoll';
 import { useAppsT } from '../../strings';
 import '../../apps.css';
 import { AppDetailSheet } from './AppDetailSheet';
@@ -45,8 +46,6 @@ import { AppResourceBar } from './AppResourceBar';
 import { InstalledAppRow } from './InstalledAppRow';
 import { RunningAppCard } from './RunningAppCard';
 
-/** The fastest the live view asks; a slow link (ESP-NOW via a Hub) slows it further. */
-const MIN_POLL_MS = 1000;
 /** One point per poll: about a minute of history at the fastest rate. */
 const HISTORY_POINTS = 60;
 const COLOURS = 6;
@@ -195,47 +194,29 @@ export function DeviceAppsSection({ device }: { device: DeviceView }) {
   pollRef.current = poll;
   const anyActive = running.length > 0 && online;
   const [liveUnsupported, setLiveUnsupported] = useState(false);
-  useEffect(() => {
-    if (!anyActive || liveUnsupported) return undefined;
-    let cancelled = false;
-    let timer = 0;
-    let intervalMs = MIN_POLL_MS;
-    const tick = async () => {
-      if (cancelled) return;
-      if (!pausedRef.current && document.visibilityState === 'visible') {
-        const started = performance.now();
-        try {
-          const { result } = await pollRef.current({ command: 'app_view' });
-          if (!cancelled && result) {
-            if (isUnknownCommand(result)) setLiveUnsupported(true);
-            else if (!resultFailure(result)) {
-              const parsed = parseAppView(result);
-              setView(parsed);
-              if (parsed.load) {
-                setHistory((previous) => {
-                  const next = new Map(previous);
-                  for (const entry of parsed.load?.apps ?? []) {
-                    next.set(entry.name, [...(next.get(entry.name) ?? []), entry.load].slice(-HISTORY_POINTS));
-                  }
-                  return next;
-                });
-              }
+  useAdaptivePoll(
+    anyActive && !liveUnsupported,
+    async () => {
+      const { result } = await pollRef.current({ command: 'app_view' });
+      if (!result) return false;
+      if (isUnknownCommand(result)) setLiveUnsupported(true);
+      else if (!resultFailure(result)) {
+        const parsed = parseAppView(result);
+        setView(parsed);
+        if (parsed.load) {
+          setHistory((previous) => {
+            const next = new Map(previous);
+            for (const entry of parsed.load?.apps ?? []) {
+              next.set(entry.name, [...(next.get(entry.name) ?? []), entry.load].slice(-HISTORY_POINTS));
             }
-            // Twice the round trip, so the view never takes more than half the link.
-            intervalMs = Math.max(MIN_POLL_MS, Math.round((performance.now() - started) * 2));
-          }
-        } catch {
-          // Retried on the next tick.
+            return next;
+          });
         }
       }
-      if (!cancelled) timer = window.setTimeout(() => void tick(), intervalMs);
-    };
-    void tick();
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
-  }, [anyActive, liveUnsupported]);
+      return true;
+    },
+    { paused: () => pausedRef.current },
+  );
 
   // A state the live view reports that the last app_list did not (an app was
   // killed, or the governor held everything back): fetch the list again.

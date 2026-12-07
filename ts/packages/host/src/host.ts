@@ -36,6 +36,7 @@ import type {
   HostStatus,
   HostStore,
   LiveFrame,
+  StreamAppEvent,
   NearbyDeviceView,
   QuickCommand,
   RecordingSummary,
@@ -59,6 +60,7 @@ import {
   isNearbyFresh,
   isolationSuspected,
   liveFrame,
+  streamAppEvents,
   APP_KEYS,
   hostDefaultConfig,
   matrixOf,
@@ -222,6 +224,8 @@ export class AppHost implements HostStore {
   private readonly catalog: RecordingCatalog;
   private readonly listeners = new Set<() => void>();
   private readonly live = new Map<string, Set<LatestThrottle<Record<string, unknown>>>>();
+  /** App-event listeners by UID: fed straight from each frame, no throttle. */
+  private readonly appEvents = new Map<string, Set<(events: StreamAppEvent[]) => void>>();
   private run_: Running | null = null;
   private starting: Promise<void> | null = null;
   private configStore: GatewayConfigStore | null = null;
@@ -528,6 +532,21 @@ export class AppHost implements HostStore {
     };
   }
 
+  subscribeAppEvents(uid: string, listener: (events: StreamAppEvent[]) => void): () => void {
+    const key = uid.toUpperCase();
+    let set = this.appEvents.get(key);
+    if (set === undefined) {
+      set = new Set();
+      this.appEvents.set(key, set);
+    }
+    set.add(listener);
+    return () => {
+      const current = this.appEvents.get(key);
+      current?.delete(listener);
+      if (current?.size === 0) this.appEvents.delete(key);
+    };
+  }
+
   // -- lifecycle ----------------------------------------------------------------
 
   start(): Promise<void> {
@@ -797,6 +816,11 @@ export class AppHost implements HostStore {
       case 'visualization_update': {
         const subscribers = this.live.get(event.device_uid);
         if (subscribers) for (const throttle of subscribers) throttle.push(event.data);
+        const appListeners = this.appEvents.get(event.device_uid);
+        if (appListeners) {
+          const events = streamAppEvents(event.data);
+          if (events.length > 0) for (const listener of [...appListeners]) listener(events);
+        }
         return; // per-frame: not a store change
       }
       case 'recording_update': {

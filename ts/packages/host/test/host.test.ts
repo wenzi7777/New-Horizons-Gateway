@@ -102,6 +102,20 @@ describe('AppHost (pocket)', () => {
     off();
     expect(live[0]).toEqual([3, 4]);
 
+    // App events (NH IDE console): every frame's events, at once -- the live
+    // frame above is latest-only, this must not be.
+    const seen: { seq: number; event: string; detail: string; value?: number }[] = [];
+    const offEvents = host.subscribeAppEvents(UID.toLowerCase(), (events) => seen.push(...events));
+    for (let i = 0; i < 5; i++) {
+      native.nowUs += 1000;
+      native.receive(13250, encodePacket({ uid: UID, frameId: 100 + i, timestamp: 100 + i, matrix: [0, 0], events: [{ seq: 10 + i, frame_seq: 100 + i, ms: i, app: 'demo', event: 'log', detail: `n=${i}`, value: i }] }));
+    }
+    frame(native, 105, [0, 0]); // no events: no call
+    offEvents();
+    native.receive(13250, encodePacket({ uid: UID, frameId: 106, timestamp: 106, matrix: [0, 0], events: [{ seq: 99, frame_seq: 106, ms: 9, app: 'demo', event: 'log', detail: 'late' }] }));
+    expect(seen.map((e) => e.seq)).toEqual([10, 11, 12, 13, 14]);
+    expect(seen[2]).toMatchObject({ event: 'log', detail: 'n=2', value: 2 });
+
     expect((await host.setRecording(UID, true)).ok).toBe(true);
     expect(native.activeCaptures()).toHaveLength(1);
     const rawPath = native.activeCaptures()[0]!;

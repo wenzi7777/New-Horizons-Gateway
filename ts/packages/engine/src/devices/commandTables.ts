@@ -28,6 +28,8 @@ export const DEVICE_COMMAND_ALLOWLIST: ReadonlySet<string> = new Set([
   'set_vref', 'calibration_switch', 'set_range', 'rfb_measure', 'vref_sweep', 'i2c_scan',
   'set_log', 'set_ota_config', 'set_indicators', 'set_imu', 'set_mag', 'set_mag_calibration',
   'set_filter', 'set_raw_adc',
+  // Developer mode: NH IDE may install/debug apps; app log() becomes events.
+  'set_dev_mode',
   'file_list', 'file_read_begin', 'file_read_chunk', 'file_write_begin', 'file_write_chunk',
   'file_write_finish', 'file_delete', 'log_tail', 'log_clear',
 ]);
@@ -48,6 +50,8 @@ export const SHARED_COMMANDS: ReadonlySet<string> = new Set([
   'service_start', 'app_stop', 'app_start',
   // v2.1.0: which running app wins shared OLED rows and the status LED.
   'app_reorder',
+  // Developer mode; the firmware needs no maintenance.
+  'set_dev_mode',
 ]);
 
 export const NORMAL_COMMANDS: ReadonlySet<string> = new Set([

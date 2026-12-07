@@ -15,7 +15,7 @@ import { readdirSync } from 'node:fs';
 import { rename, copyFile, rm } from 'node:fs/promises';
 
 import type { HostPlatform, Logger, WsConnector } from '@nhgw/core';
-import { AppHost, NativeJsonStore, recordingDirectory, type HostSettings, type LiveFrame } from '@nhgw/host';
+import { AppHost, NativeJsonStore, recordingDirectory, type HostSettings, type LiveFrame, type StreamAppEvent } from '@nhgw/host';
 
 import type { StudioSettings, StudioSnapshot } from '../shared/contract';
 import { NodeFiles } from './nodeFiles';
@@ -44,6 +44,7 @@ export interface StudioControllerOptions {
 }
 
 type LiveSub = { uid: string; listener: (frame: LiveFrame) => void; off: () => void };
+type AppEventSub = { uid: string; listener: (events: StreamAppEvent[]) => void; off: () => void };
 
 export class StudioController {
   private readonly documents: NodeFiles;
@@ -54,6 +55,7 @@ export class StudioController {
   private hostOff: () => void;
   private readonly listeners = new Set<() => void>();
   private readonly live = new Set<LiveSub>();
+  private readonly appEventSubs = new Set<AppEventSub>();
   private switching: Promise<void> = Promise.resolve();
   private started = false;
   private prefsLoaded = false;
@@ -214,6 +216,7 @@ export class StudioController {
     this.host_ = host;
     this.hostOff = host.subscribe(() => this.emit());
     for (const sub of this.live) sub.off = host.subscribeLive(sub.uid, sub.listener);
+    for (const sub of this.appEventSubs) sub.off = host.subscribeAppEvents(sub.uid, sub.listener);
     if (wasRunning) await host.start();
   }
 
@@ -224,6 +227,16 @@ export class StudioController {
     return () => {
       sub.off();
       this.live.delete(sub);
+    };
+  }
+
+  /** Every streamed app event of one device (NH IDE console); survives a data-folder switch. */
+  subscribeAppEvents(uid: string, listener: (events: StreamAppEvent[]) => void): () => void {
+    const sub: AppEventSub = { uid, listener, off: this.host_.subscribeAppEvents(uid, listener) };
+    this.appEventSubs.add(sub);
+    return () => {
+      sub.off();
+      this.appEventSubs.delete(sub);
     };
   }
 

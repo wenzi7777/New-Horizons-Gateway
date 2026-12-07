@@ -228,6 +228,7 @@ export function terminalHelpItems(): TerminalHelpItem[] {
     { command: "set-ota-config", description: "Configure firmware updates: boot-time auto update, update channel (stable / beta), optional custom manifest URL.", example: "set-ota-config --auto-apply-on-boot true --channel beta" },
     { command: "set-indicators", description: "Configure supported indicator hardware. Brightness expects decimal values such as 0.10, 0.35, 0.50, or 1.00.", example: "set-indicators --external-led-mode enabled --preset solid_marker --external-led-color teal --brightness 0.35 --oled-mode auto --oled-page live_status" },
     { command: "set-imu", description: "Enable or disable the optional IMU service.", example: "set-imu --enabled false" },
+    { command: "set-dev-mode", description: "Turn developer mode on or off (persisted). While on, NH IDE can install and debug apps on the device and app log() lines arrive as events.", example: "set-dev-mode --enabled false" },
     { command: "set-mag", description: "Enable or disable the magnetometer (off by default; calibrate it from Maintenance) and set the calibration reminder in days (0 = never).", example: "set-mag --enabled true --cal-interval-days 30" },
     { command: "set-mag-calibration", description: "Clear the magnetometer's hard/soft-iron calibration. Calibrating is done from Maintenance.", example: "set-mag-calibration --clear true" },
     { command: "io-config", description: "Open the board-aware pin layout and overview helper in the terminal UI.", example: "io-config" },
@@ -457,6 +458,11 @@ export function compileTerminalCommand(commandLine: string, deviceCommands?: Ite
     case 'set-imu': {
       const parsed = parseOptions(args);
       return done('set_imu', { command: 'set_imu', enabled: asBool(opt(parsed, 'enabled', 'true')) });
+    }
+    case 'set-dev-mode': {
+      const parsed = parseOptions(args);
+      if (!parsed.has('enabled')) throw new Error('set_dev_mode_requires_enabled');
+      return done('set_dev_mode', { command: 'set_dev_mode', enabled: asBool(parsed.get('enabled')!) });
     }
     case 'set-mag': {
       const parsed = parseOptions(args);
