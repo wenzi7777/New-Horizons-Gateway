@@ -24,6 +24,8 @@ const MIN_VREF_MV = 100;
 const DEFAULT_LIMIT_MV = 700;
 const STRAP_MARGIN_MV = 700;
 const STRAP_RISK_MV = 800;
+// kVrefAbsoluteMaxMv: the most the firmware lets the operator ask for.
+const VREF_MAX_MV = 2000;
 /** How long a command's own answer outranks the status: a poll already on its way, not forever. */
 const ANSWER_FRESH_MS = 10_000;
 
@@ -101,6 +103,9 @@ export function VrefCards({ status, disabled, busy, send }: { status: Record<str
   const strapCeilingMv = num(strap.ceiling_mv);
   const strapLoadNs = num(strap.load_nS);
   const strapVerifiedMv = (strapState === 'clear' || strapState === 'loaded') && strapCeilingMv !== null ? strapCeilingMv : null;
+  // D13 is not a scanned column: Vref may go past 700 mV once the firmware has
+  // checked D13 (it only checks while the operator's limit is above 700 mV).
+  const strapOpen = strapState !== null && strapState !== 'column_selected';
   const eepromMv = num(vref.eeprom_mv);
   const calibrationOn = vref.calibration_on === true;
   const modeNow: RangeMode = (range.mode === 'conductance' || range.mode === 'auto') && range.output_unit === 'uS' ? range.mode : 'raw';
@@ -144,9 +149,14 @@ export function VrefCards({ status, disabled, busy, send }: { status: Record<str
     if (limitSetMv !== null) setLimitDraft(String(limitSetMv));
   }, [limitSetMv]);
 
-  async function ask(label: string, payload: Record<string, unknown>) {
+  // retry: an error the device clears by itself (the D13 check runs every 2 s).
+  async function ask(label: string, payload: Record<string, unknown>, retry?: { error: string; tries: number; delayMs: number }) {
     setError(null);
-    const outcome = await send(label, payload as never, { success: false });
+    let outcome = await send(label, payload as never, { success: false });
+    for (let attempt = 0; retry && attempt < retry.tries && !outcome.ok && String((outcome as { message?: string }).message) === retry.error; attempt += 1) {
+      await new Promise((resolve) => window.setTimeout(resolve, retry.delayMs));
+      outcome = await send(label, payload as never, { success: false });
+    }
     if (!outcome.ok) {
       const message = String((outcome as { message?: string }).message || 'no_response');
       setError(
@@ -183,6 +193,17 @@ export function VrefCards({ status, disabled, busy, send }: { status: Record<str
   async function setVref(label: string, fields: Record<string, string>) {
     const values = typed(fields);
     if (values) await ask(label, { command: 'set_vref', ...values });
+  }
+
+  async function applyVref() {
+    const values = typed({ mv: vrefDraft });
+    if (!values || values.mv === undefined) return;
+    const mv = values.mv;
+    const payload: Record<string, unknown> = { command: 'set_vref', mv };
+    // Above the operator's limit: raise it in the same command. The firmware
+    // then checks D13 within ~2 s and only lets Vref past 700 mV once it is free.
+    if (strapOpen && limitSetMv !== null && mv > limitSetMv) payload.limit_mv = Math.min(VREF_MAX_MV, Math.ceil(mv / 10) * 10);
+    await ask(ds('vrefApply'), payload, strapOpen ? { error: 'vref_above_strap_ceiling', tries: 3, delayMs: 2500 } : undefined);
   }
 
   async function measureRfb() {
@@ -243,7 +264,10 @@ export function VrefCards({ status, disabled, busy, send }: { status: Record<str
   const marginMv = strapVerifiedMv !== null ? Math.max(STRAP_MARGIN_MV, strapVerifiedMv) : STRAP_MARGIN_MV;
   const riskMv = strapVerifiedMv !== null ? Math.max(STRAP_RISK_MV, strapVerifiedMv) : STRAP_RISK_MV;
   // The slider runs from 100 mV to the ceiling; the bar under it marks the GPIO45 strap risk.
-  const sliderMax = Math.max(SAFE_VREF_MV + 10, limitMv ?? DEFAULT_LIMIT_MV);
+  // With D13 free the slider reaches 2000 mV (a load on D13: its ceiling).
+  const sliderMax = strapOpen
+    ? Math.max(SAFE_VREF_MV + 10, strapState === 'loaded' && strapCeilingMv !== null ? strapCeilingMv : VREF_MAX_MV)
+    : Math.max(SAFE_VREF_MV + 10, limitMv ?? DEFAULT_LIMIT_MV);
   const draftMv = fieldNumber(vrefDraft) ?? SAFE_VREF_MV;
   const span = sliderMax - MIN_VREF_MV;
   const share = (from: number, to: number) => Math.max(0, Math.min(to, sliderMax) - Math.max(from, MIN_VREF_MV)) / span;
@@ -360,11 +384,12 @@ export function VrefCards({ status, disabled, busy, send }: { status: Record<str
               <span className="risk" style={{ flexGrow: share(riskMv, sliderMax) }} />
             </div>
             <p className="field-note">{ds(strapVerifiedMv !== null && strapVerifiedMv > STRAP_MARGIN_MV ? 'vrefZoneLegendVerified' : 'vrefZoneLegend')}</p>
+            {strapOpen && draftMv > (limitMv ?? DEFAULT_LIMIT_MV) ? <p className="field-note">{ds('vrefAboveLimitApplyHint')}</p> : null}
             <div className="form-footer">
               <button className="button" type="button" disabled={working || currentMv === SAFE_VREF_MV} onClick={() => void ask(ds('vrefReset'), { command: 'set_vref', mv: SAFE_VREF_MV })}>
                 {ds('vrefReset')}
               </button>
-              <button className="button primary" type="button" disabled={working} onClick={() => void setVref(ds('vrefApply'), { mv: vrefDraft })}>
+              <button className="button primary" type="button" disabled={working} onClick={() => void applyVref()}>
                 {running('set_vref') ? t('running') : ds('vrefApply')}
               </button>
             </div>

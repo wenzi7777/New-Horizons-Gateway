@@ -9,7 +9,7 @@ import { boardArtFor } from '@nhgw/host';
 import { copyText } from '../../areas/apps/lib/clipboard';
 import { DEFAULT_BOARD_PROFILE, displayHardwareModel, type BoardPinSlot, type BoardProfile } from '../../lib/boardProfile';
 import { useAreaT } from '../../areas/i18n';
-import { PinMap } from '../../components/callout/PinMap';
+import { PinInfo, PinMap } from '../../components/callout/PinMap';
 import { useStudio } from '../../state/studio';
 import { DEVICE_SETTINGS_STRINGS } from './settingsStrings';
 
@@ -64,6 +64,9 @@ export function BoardIoModal({
     else setSelect((current) => togglePin(current, Number(pin.gpio)));
   }
 
+  // The strap pin gets an (i) on its label: what selecting it costs.
+  const pinNotes: Record<number, string> = profile.strapSelectPin !== undefined ? { [profile.strapSelectPin]: ds('ioStrapPinTip') } : {};
+
   function pinList(pins: BoardPinSlot[], keyPrefix: string, chosen: number[]) {
     return (
       <ol>
@@ -75,7 +78,10 @@ export function BoardIoModal({
             <li key={`${keyPrefix}-${index}`} className={selected ? 'selected' : ''}>
               <button type="button" className="io-pin-button" disabled={!selectable} onClick={() => toggle(pin)} aria-pressed={selectable ? selected : undefined}>
                 <span className={selected ? 'io-pin-order' : undefined}>{selected ? order : index + 1}</span>
-                <strong>{pin.label}</strong>
+                <strong>
+                  {pin.label}
+                  {pin.gpio !== undefined && pinNotes[pin.gpio] ? <PinInfo note={pinNotes[pin.gpio] ?? ''} /> : null}
+                </strong>
                 <em>{pin.gpio !== undefined ? `GPIO ${pin.gpio}` : '-'}</em>
               </button>
             </li>
@@ -112,6 +118,7 @@ export function BoardIoModal({
               selectChosen={select}
               onToggle={toggle}
               ariaLabel={ds('ioConfigTitle')}
+              pinNotes={pinNotes}
             />
           ) : (
             <div className="io-board-image">

@@ -278,6 +278,8 @@
 .io-pin-button span, .io-pin-button em { color: var(--text-muted); }
 .io-pin-button span.io-pin-order { color: var(--accent); font-weight: 700; }
 .io-pin-button em { font-style: normal; font-size: 11px; }
+.io-pin-button strong { display: inline-flex; align-items: center; gap: 6px; }
+.io-pin-button .pin-info { color: var(--warning); }
 @media (max-width: 900px) {
   .io-board-diagram, .io-pin-table { grid-template-columns: 1fr; }
 }
