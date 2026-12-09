@@ -14,7 +14,7 @@ import { useDeviceSettingsT } from './DeviceHardware';
 import { RfbBoardMap } from './RfbBoardMap';
 import { ChoiceSegment } from '../../components/callout/ChoiceSegment';
 
-type RfbRow = { row: number; off_mv: number; on_mv: number; rfb_ohm: number; offset_mv?: number; method?: string; status: string };
+type RfbRow = { row: number; off_mv: number; on_mv: number; rfb_ohm: number; offset_mv?: number; method?: string; status: string; c_extrapolated_from_mv?: number };
 type SweepResult = { rows: number; cols: number; steps: SweepStep[]; calibration: SweepCalibration; fallbackRfbOhm: number };
 
 const SAFE_VREF_MV = 330;
@@ -114,6 +114,9 @@ export function VrefCards({ status, disabled, busy, send }: { status: Record<str
   const rfbOffsets = numbers(range.offset_mv);
   const rfbStatuses = Array.isArray(range.rfb_status) ? range.rfb_status.map((v) => (typeof v === 'string' ? v : '')) : [];
   const autoCeilingMv = num(range.auto_ceiling_mv);
+  // v2.9: what holds auto range down, and how far the table reaches.
+  const autoCeilingBy = typeof range.auto_ceiling_by === 'string' ? range.auto_ceiling_by : null;
+  const calTableTopMv = num(range.cal_table_top_mv);
   const knownRows = num(range.rfb_known_rows) ?? 0;
   const saturatedRows = num(range.saturated_rows);
 
@@ -362,7 +365,24 @@ export function VrefCards({ status, disabled, busy, send }: { status: Record<str
       <div className="settings-subsection">
         <h4>{ds('vrefControlTitle')}</h4>
         {modeNow === 'auto' ? (
-          <p className="field-note">{ds('vrefSmartStatus', { mv: currentMv ?? '-', ceil: autoCeilingMv ?? '-', steps: autoSteps ?? 0 })}</p>
+          <>
+            <p className="field-note">{ds('vrefSmartStatus', { mv: currentMv ?? '-', ceil: autoCeilingMv ?? '-', steps: autoSteps ?? 0 })}</p>
+            {autoCeilingBy === 'table' && strapCeilingMv !== null && calTableTopMv !== null && strapCeilingMv > calTableTopMv ? (
+              <div className="vref-needs-rfb">
+                <Notice>{ds('vrefAutoTableShort', { top: calTableTopMv, strap: strapCeilingMv })}</Notice>
+                <button className="button" type="button" disabled={working} onClick={() => void measureRfb()}>
+                  {running('rfb_measure') ? t('running') : ds('rfbMeasure')}
+                </button>
+              </div>
+            ) : null}
+            {autoCeilingBy === 'strap' && strapState && strapState !== 'clear' ? (
+              <p className={strapState === 'loaded' || strapState === 'unverified' ? 'notice warning' : 'field-note'}>
+                {ds(`vrefStrapStatus_${strapState}`)
+                  .split('{ceil}').join(strapCeilingMv !== null ? String(strapCeilingMv) : '-')
+                  .split('{load}').join(strapLoadNs !== null ? (strapLoadNs / 1000).toFixed(1) : '-')}
+              </p>
+            ) : null}
+          </>
         ) : (
           <>
             <div className="vref-slider">
@@ -444,7 +464,10 @@ export function VrefCards({ status, disabled, busy, send }: { status: Record<str
                     <td title={`${ds('rfbRowIndex')} ${item.row}`}>{rfbRowPin(pinsOf(status)?.analog ?? null, item.row)}</td>
                     <td>{kOhm(item.rfb_ohm)}</td>
                     <td>{item.offset_mv !== undefined && item.rfb_ohm > 0 ? `${item.offset_mv > 0 ? '+' : ''}${item.offset_mv.toFixed(1)} mV` : '-'}</td>
-                    <td>{item.status && item.status !== 'unknown' ? ds(`rfbStatus_${item.status}`) : ds('rfbNotMeasured')}</td>
+                    <td>
+                      {item.status && item.status !== 'unknown' ? ds(`rfbStatus_${item.status}`) : ds('rfbNotMeasured')}
+                      {item.c_extrapolated_from_mv ? <span className="field-note"> · {ds('rfbExtrapolatedFrom', { mv: item.c_extrapolated_from_mv })}</span> : null}
+                    </td>
                   </tr>
                 ))}
               </tbody>
