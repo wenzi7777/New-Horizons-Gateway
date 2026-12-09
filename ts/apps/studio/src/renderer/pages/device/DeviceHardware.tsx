@@ -114,6 +114,9 @@ export function PinsCard({ device, status, disabled, busy, send }: CardProps) {
         <Field label={ds('analogPins')}>{(id) => <TextInput id={id} className="mono" value={analog} onChange={(e) => setAnalog(e.target.value)} />}</Field>
         <Field label={ds('selectPins')}>{(id) => <TextInput id={id} className="mono" value={select} onChange={(e) => setSelect(e.target.value)} />}</Field>
       </div>
+      {profile.strapSelectPin !== undefined && numberCsv(select).includes(profile.strapSelectPin) ? (
+        <p className="field-note">{ds('ioStrapPinSelected')}</p>
+      ) : null}
       <div className="form-footer">
         <button className="button" type="button" onClick={() => setShowIo(true)}>
           {ds('ioConfigOpen')}

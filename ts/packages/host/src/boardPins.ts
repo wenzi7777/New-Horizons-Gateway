@@ -19,6 +19,8 @@ export type BoardPins = {
   digitalPinSlots: BoardPinSlot[];
   analogPinHeading: string;
   digitalPinHeading: string;
+  /** v2.0.F: the select pin on the GPIO45 boot strap (D13). Choosing it caps Vref at 700 mV. */
+  strapSelectPin?: number;
 };
 
 export const V1_ANALOG_PIN_SLOTS: BoardPinSlot[] = [
@@ -305,6 +307,7 @@ export const BOARD_PINS: readonly BoardPins[] = [
     digitalPinSlots: V15F_DIGITAL_PIN_SLOTS,
     analogPinHeading: 'Analog Pins',
     digitalPinHeading: 'Digital Pins',
+    strapSelectPin: 45,
   },
   {
     hardwareModel: 'TIA-CTL v2.3.D GCU LTS',

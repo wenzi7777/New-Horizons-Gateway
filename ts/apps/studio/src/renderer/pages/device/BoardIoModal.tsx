@@ -188,6 +188,11 @@ export function BoardIoModal({
                 <strong>{select.join(',') || '-'}</strong>
               </div>
             </div>
+            {profile.strapSelectPin !== undefined ? (
+              <p className={select.includes(profile.strapSelectPin) ? 'notice warning' : 'field-note'}>
+                {ds(select.includes(profile.strapSelectPin) ? 'ioStrapPinSelected' : 'ioStrapPinFree')}
+              </p>
+            ) : null}
             {profile.supportsIoVisualizer && !art ? (
               <div className="io-pin-table">
                 <div>

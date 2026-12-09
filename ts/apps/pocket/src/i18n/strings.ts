@@ -472,6 +472,8 @@ const en = {
   ioConfirmTitle: "Apply this pin layout?",
   ioConfirmMessage: "{device} changes its matrix to {rows} × {cols} right away.",
   ioNeedBoth: "Pick at least one analog and one select pin.",
+  ioStrapPinSelected: "D13 (GPIO45) selected: Vref is capped at 700 mV, so auto range covers a smaller dynamic range. Leave D13 unselected (and unconnected) to allow up to 2000 mV.",
+  ioStrapPinFree: "D13 (GPIO45) not selected: Vref can go up to 2000 mV once Rfb is measured and nothing is connected to D13.",
   aboutUniversity: 'The University of Aizu',
 
   // Magnetometer and its calibration (the Desktop's wording)
@@ -1009,6 +1011,8 @@ const ja = {
   ioConfirmTitle: "このピン配置を適用しますか？",
   ioConfirmMessage: "{device} のマトリクスがすぐに {rows} × {cols} に変わります。",
   ioNeedBoth: "アナログピンとセレクトピンをそれぞれ 1 つ以上選んでください。",
+  ioStrapPinSelected: "D13 (GPIO45) を選択中：Vref の上限が 700 mV になり、自動レンジのダイナミックレンジが狭くなります。2000 mV まで使うには D13 を選択せず、何も接続しないでください。",
+  ioStrapPinFree: "D13 (GPIO45) 未選択：Rfb を測定し、D13 に何も接続していなければ Vref を 2000 mV まで使えます。",
   aboutUniversity: '会津大学',
 
   // Magnetometer and its calibration (the Desktop's wording)
@@ -1543,6 +1547,8 @@ const zhCN = {
   ioConfirmTitle: "应用这个引脚布局？",
   ioConfirmMessage: "{device} 的矩阵会立即变为 {rows} × {cols}。",
   ioNeedBoth: "请至少选择一个模拟引脚和一个选择引脚。",
+  ioStrapPinSelected: "已选择 D13（GPIO45）：Vref 上限为 700 mV，自动量程的动态范围会变小。要用到 2000 mV，请不要选择 D13，也不要在上面接东西。",
+  ioStrapPinFree: "未选择 D13（GPIO45）：测过 Rfb 且 D13 上没有接东西时，Vref 最高可用 2000 mV。",
   aboutUniversity: '会津大学',
 
   // Magnetometer and its calibration (the Desktop's wording)

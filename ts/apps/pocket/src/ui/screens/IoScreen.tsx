@@ -173,6 +173,9 @@ export function IoScreen({ uid }: { uid: string }) {
         </View>
         {onDevice ? <Caption>{t('ioOnDevice', { analog: onDevice.analog.join(',') || '-', select: onDevice.select.join(',') || '-' })}</Caption> : null}
         {incomplete ? <Notice tone="warning">{t('ioNeedBoth')}</Notice> : null}
+        {board.strapSelectPin !== undefined ? (
+          select.includes(board.strapSelectPin) ? <Notice tone="warning">{t('ioStrapPinSelected')}</Notice> : <Caption>{t('ioStrapPinFree')}</Caption>
+        ) : null}
         <Button label={t('ioApply')} variant="primary" icon={Cpu} busy={busy} disabled={incomplete || !device.online} onPress={() => void apply()} />
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Button
