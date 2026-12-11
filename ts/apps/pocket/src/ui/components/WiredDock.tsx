@@ -152,6 +152,65 @@ export function WiredDock() {
   );
 }
 
+/**
+ * Nothing on the cable: a small cable icon floating above the tab bar says a
+ * USB board can be used here. A tap shows the note (no hover on a phone);
+ * with a board plugged in but disconnected, tapping the note connects it.
+ */
+export function WiredIdleMarker({ bottom }: { bottom: number }) {
+  const wired = useWired();
+  const store = useStore();
+  const theme = useTheme();
+  const { colors } = theme;
+  const wt = useWiredT();
+  const [open, setOpen] = useState(false);
+  const fade = useRef(new Animated.Value(0)).current;
+  const idle = wired.supported && wired.phase === 'none';
+  const dismissed = wired.waiting > 0;
+
+  useEffect(() => {
+    Animated.timing(fade, { toValue: idle ? 1 : 0, duration: 200, useNativeDriver: true }).start();
+    if (!idle) setOpen(false);
+  }, [idle, fade]);
+
+  // The note closes by itself.
+  useEffect(() => {
+    if (!open) return;
+    const timer = setTimeout(() => setOpen(false), 5000);
+    return () => clearTimeout(timer);
+  }, [open]);
+
+  if (!idle) return null;
+  const text = dismissed ? wt('idleDismissed') : wt('idleReady');
+  return (
+    <Animated.View pointerEvents="box-none" style={[styles.idle, { bottom, opacity: fade }]}>
+      {open ? (
+        <Pressable
+          accessibilityRole={dismissed ? 'button' : 'text'}
+          onPress={() => {
+            setOpen(false);
+            if (dismissed) store.reconnectWired();
+          }}
+          style={[styles.idleTip, { backgroundColor: colors.panelSolid, borderColor: colors.line }]}
+        >
+          <Text style={{ color: colors.text, fontSize: 13, fontWeight: '600' }}>{wt('idleTitle')}</Text>
+          <Text style={{ color: colors.textMuted, fontSize: 12 }}>{text}</Text>
+        </Pressable>
+      ) : null}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${wt('idleTitle')}. ${text}`}
+        hitSlop={8}
+        onPress={() => setOpen((v) => !v)}
+        style={({ pressed }) => [styles.idleButton, { backgroundColor: colors.panelSolid, borderColor: colors.line }, pressed && { opacity: 0.7 }]}
+      >
+        <Cable size={15} color={open ? colors.accent : colors.textDim} />
+        <View style={[styles.idleDot, { backgroundColor: dismissed ? colors.textDim : colors.success, borderColor: colors.panelSolid }]} />
+      </Pressable>
+    </Animated.View>
+  );
+}
+
 /** The plug-in card: a cable sliding into the board, then a check. */
 function InsertCard({ view, leaving, onGone }: { view: WiredView; leaving: boolean; onGone: () => void }) {
   const theme = useTheme();
@@ -229,6 +288,35 @@ function InsertCard({ view, leaving, onGone }: { view: WiredView; leaving: boole
 }
 
 const styles = StyleSheet.create({
+  idle: { position: 'absolute', right: 12, alignItems: 'flex-end', gap: 8 },
+  idleButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+    opacity: 0.9,
+    elevation: 3,
+    shadowColor: '#000',
+    shadowOpacity: 0.12,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+  },
+  idleDot: { position: 'absolute', right: 2, bottom: 2, width: 8, height: 8, borderRadius: 4, borderWidth: 1.5 },
+  idleTip: {
+    maxWidth: 260,
+    gap: 2,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    elevation: 6,
+    shadowColor: '#000',
+    shadowOpacity: 0.18,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+  },
   dock: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 16, paddingVertical: 8, gap: 6 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   icon: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
