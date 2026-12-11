@@ -83,8 +83,12 @@ export const MODE_COMMANDS: Readonly<Record<string, ReadonlySet<string>>> = {
   safemaintenance: MAINTENANCE_COMMANDS,
 };
 
-/** Sent by the service itself (hub migration, WiFi provisioning); real commands users do not type. */
-export const INTERNAL_DEVICE_COMMANDS: ReadonlySet<string> = new Set(['set_transport', 'set_wifi']);
+/**
+ * Sent by the service itself (hub migration, WiFi provisioning, the wired
+ * Wi-Fi setup); real commands users do not type. The firmware flags them
+ * internal, so they are in no device's public catalog either.
+ */
+export const INTERNAL_DEVICE_COMMANDS: ReadonlySet<string> = new Set(['set_transport', 'set_wifi', 'wifi_scan']);
 
 export const KNOWN_DEVICE_COMMANDS: ReadonlySet<string> = new Set([...DEVICE_COMMAND_ALLOWLIST, ...INTERNAL_DEVICE_COMMANDS]);
 
@@ -114,9 +118,13 @@ function isStrictInt(value: unknown): value is number {
 export function validateDeviceCommandPayload(
   payload: Record<string, unknown>,
   deviceCommands: ReadonlySet<string> | null = null,
+  options: { allowInternal?: boolean } = {},
 ): Record<string, unknown> {
   const command = (payload.command === null || payload.command === undefined || payload.command === '' ? '' : String(payload.command)).trim();
-  if (!command || (!DEVICE_COMMAND_ALLOWLIST.has(command) && !(deviceCommands?.has(command) ?? false))) {
+  // allowInternal: the app's own setup UI (wired Wi-Fi setup) may send the
+  // internal ones; a typed command (terminal) may not.
+  const internalOk = options.allowInternal === true && INTERNAL_DEVICE_COMMANDS.has(command);
+  if (!command || (!internalOk && !DEVICE_COMMAND_ALLOWLIST.has(command) && !(deviceCommands?.has(command) ?? false))) {
     throw new InvalidCommandError('unknown_command');
   }
   const result: Record<string, unknown> = { ...payload, command };

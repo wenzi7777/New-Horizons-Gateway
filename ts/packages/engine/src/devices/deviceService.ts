@@ -163,6 +163,8 @@ export function recordingKnowledgeEvent(knowledge: DeviceKnowledge, statusUpdate
 export interface SendCommandOptions {
   /** Check the payload as the Desktop's WebSocket/REST layer did (allowlist + catalog, payload rules). Default true. */
   validate?: boolean;
+  /** Let INTERNAL_DEVICE_COMMANDS through validation (the app's own setup UI, never typed commands). */
+  allowInternal?: boolean;
 }
 
 export class DeviceService {
@@ -372,7 +374,7 @@ export class DeviceService {
    */
   sendCommand(deviceUid: unknown, payload: Dict, options: SendCommandOptions = {}): QueuedCommand {
     let checked = payload;
-    if (options.validate ?? true) checked = validateDeviceCommandPayload(payload, this.deviceCommandNames(deviceUid));
+    if (options.validate ?? true) checked = validateDeviceCommandPayload(payload, this.deviceCommandNames(deviceUid), { allowInternal: options.allowInternal === true });
     return this.publishCommand(deviceUid, checked);
   }
 

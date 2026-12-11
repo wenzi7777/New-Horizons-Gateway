@@ -1133,7 +1133,10 @@ export class AppHost implements HostStore {
       else if (event.request_id === wanted) resolveResult(event.result);
     });
     try {
-      requestId = service.sendCommand(uid, payload).request_id;
+      // The app's own pages (the wired Wi-Fi setup sends wifi_scan / set_wifi /
+      // set_transport, internal on the device); typed terminal commands are
+      // checked strictly before they get here.
+      requestId = service.sendCommand(uid, payload, { allowInternal: true }).request_id;
     } catch (error) {
       off();
       return fail(errorText(error));

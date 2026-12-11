@@ -18,6 +18,7 @@ import { encodePacket } from '../../engine/test/parse/packets';
 import { AppHost } from '../src/host';
 import type { NativeSubscription, SerialEvent, SerialPortInfo } from '../src/nativeApi';
 import { WIRED_FORWARD_KEY } from '../src/wired';
+import { setTransportCommand, setWifiCommand, wifiScanCommand } from '../src/wifiSetup';
 import { FakeNative } from './fakeNative';
 
 const UID = '3CDC7545CCD0';
@@ -148,6 +149,16 @@ describe('wired device', () => {
     expect(command).toBeDefined();
     expect(JSON.parse(utf8Decode(command!.body))).toMatchObject({ type: 'command', device_uid: UID, payload: { command: 'status' } });
     expect(native.sent.slice(udpBefore).filter((s) => s.localPort === 13250 && s.ip.startsWith('usb:'))).toEqual([]);
+
+    // The wired Wi-Fi setup's commands are internal on the device (in no
+    // public catalog); the app's own pages may still send them.
+    for (const payload of [wifiScanCommand(true), setWifiCommand('lab', 'secret'), setTransportCommand('wifi_udp')]) {
+      const outcome = host.sendCommand(UID, payload);
+      await settle();
+      const sent = native.written.filter((f) => f.type === wire.USB_TYPE_COMMAND).map((f) => JSON.parse(utf8Decode(f.body)));
+      expect(sent.some((c) => c.payload?.command === payload.command)).toBe(true);
+      void outcome.catch(() => undefined);
+    }
 
     await host.setWiredForward(false);
     expect(host.wired().forward).toBe(false);

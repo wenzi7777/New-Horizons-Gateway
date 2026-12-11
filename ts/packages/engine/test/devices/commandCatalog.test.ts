@@ -260,6 +260,17 @@ describe('allowlist (terminal.validate_device_command_payload)', () => {
     expect(() => validateDeviceCommandPayload({ command: 'file_delete', scope: 'proc' }, new Set(['file_delete']))).toThrow('read_only_scope');
   });
 
+  it('internal commands pass only for the app\'s own pages (allowInternal)', () => {
+    for (const command of ['wifi_scan', 'set_wifi', 'set_transport']) {
+      // Typed (terminal / relay): refused even when the catalog lists it -- internal ones never are.
+      expect(() => validateDeviceCommandPayload({ command })).toThrow('unknown_command');
+      expect(validateDeviceCommandPayload({ command }, null, { allowInternal: true }).command).toBe(command);
+      // Known to the static mode gate (no catalog yet).
+      expect(commandModeError(new CommandCatalogStore(() => 0), UID, { mode: 'normal' }, { command })).not.toBe('unknown_command');
+    }
+    expect(() => validateDeviceCommandPayload({ command: 'blink_twice' }, null, { allowInternal: true })).toThrow('unknown_command');
+  });
+
   it('checks scopes and battery profiles', () => {
     expect(validateDeviceCommandPayload({ command: ' file_list ', scope: null }).scope).toBe('user');
     expect(() => validateDeviceCommandPayload({ command: 'file_list', scope: 'etc' })).toThrow('invalid_scope');

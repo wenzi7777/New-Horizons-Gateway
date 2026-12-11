@@ -67,13 +67,13 @@ export function WiredSetupCard({ uid }: { uid: string }) {
         const outcome = await store.sendCommand(uid, wifiScanCommand(refresh));
         refresh = false;
         if (!outcome.ok) {
-          if (alive.current) setScanError(wt('wifiScanFailed'));
+          if (alive.current) setScanError(wt('wifiScanFailed', { error: outcome.message || 'error' }));
           break;
         }
         const next = parseWifiScan(outcome.data);
         if (alive.current) {
           setScan(next);
-          if (next.error) setScanError(wt('wifiScanFailed'));
+          if (next.error) setScanError(wt('wifiScanFailed', { error: next.error }));
         }
         if (!next.scanning) break;
         await new Promise((resolve) => setTimeout(resolve, WIFI_SCAN_POLL_MS));
@@ -108,6 +108,7 @@ export function WiredSetupCard({ uid }: { uid: string }) {
       const outcome = await store.sendCommand(uid, setWifiCommand(ssid, needsPassword ? password : ''));
       const state = wifiStateOf(outcome.data);
       if (outcome.ok && (state?.connected || state?.verified)) setResult({ ok: true, text: wt('wifiDone', { ssid, ip: state.ip }) });
+      else if (!outcome.ok && !state) setResult({ ok: false, text: wt('wifiCommandFailed', { error: outcome.message || 'error' }) });
       else setResult({ ok: false, text: wt('wifiFailed', { ssid }) });
     } finally {
       if (alive.current) setJoining(false);
