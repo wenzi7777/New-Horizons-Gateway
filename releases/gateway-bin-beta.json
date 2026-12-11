@@ -1,31 +1,31 @@
 {
-  "version": "v2.21.0-beta.5",
-  "notes_url": "https://raw.githubusercontent.com/wenzi7777/New-Horizons-Gateway/studio-v2.21.0-beta.5/releases/notes/studio-v2.21.0-beta.5.md",
-  "released_at": "2026-12-11T20:41:36.910Z",
+  "version": "v2.21.0-beta.6",
+  "notes_url": "https://raw.githubusercontent.com/wenzi7777/New-Horizons-Gateway/studio-v2.21.0-beta.6/releases/notes/studio-v2.21.0-beta.6.md",
+  "released_at": "2026-12-11T21:18:43.793Z",
   "assets": {
     "darwin-arm64": {
-      "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.21.0-beta.5/nh-studio-headless-darwin-arm64",
-      "sha256": "daca78ee3f0ac10fa9bc66ec7a8daa9ef01b45dd2a6f4b2b4fd6810d0b4aaa10",
+      "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.21.0-beta.6/nh-studio-headless-darwin-arm64",
+      "sha256": "c0bb60de6133216f04cf4c632423a92cd9c8de71f299e223544eccce15c9533a",
       "size": 111916800
     },
     "darwin-x64": {
-      "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.21.0-beta.5/nh-studio-headless-darwin-x64",
-      "sha256": "aab0ba0a604837707e724a286cbdcaab413fce44475b534344817b54dd45f7d8",
+      "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.21.0-beta.6/nh-studio-headless-darwin-x64",
+      "sha256": "3493822722a34aa432318ba807261fba36abfeef6930e989cbf1217667d1078f",
       "size": 114395408
     },
     "win32-x64": {
-      "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.21.0-beta.5/nh-studio-headless-win32-x64.exe",
-      "sha256": "083a88076c2b47057fe9100ee05250e5e948be90ba90e2ac1d2431b02eb03a43",
+      "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.21.0-beta.6/nh-studio-headless-win32-x64.exe",
+      "sha256": "c992cb0561c45db010504d6b30dafe17949b375bf438b499d53a824efd5bfb7c",
       "size": 86409728
     },
     "linux-x64": {
-      "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.21.0-beta.5/nh-studio-headless-linux-x64",
-      "sha256": "26ebde4d50d5be517967a82dac6185361e88e8613a1abeb0116ec9c96eeba59e",
+      "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.21.0-beta.6/nh-studio-headless-linux-x64",
+      "sha256": "4951e929877623ef1b986930521f5c15205279921a75de5e4027eb61f6d22a8f",
       "size": 123931840
     },
     "linux-arm64": {
-      "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.21.0-beta.5/nh-studio-headless-linux-arm64",
-      "sha256": "8457bc90b2dfde14b7bcd6db1657030e7e8488c405971196601c1e7b306e7020",
+      "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.21.0-beta.6/nh-studio-headless-linux-arm64",
+      "sha256": "a7b3e896574e55c301c669b501998c2aeba102b071b95984682420d449f283c3",
       "size": 121179264
     }
   }

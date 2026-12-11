@@ -1,27 +1,27 @@
 {
-  "version": "v2.21.0-beta.5",
-  "notes_url": "https://raw.githubusercontent.com/wenzi7777/New-Horizons-Gateway/studio-v2.21.0-beta.5/releases/notes/studio-v2.21.0-beta.5.md",
-  "released_at": "2026-12-11T20:41:36.446Z",
+  "version": "v2.21.0-beta.6",
+  "notes_url": "https://raw.githubusercontent.com/wenzi7777/New-Horizons-Gateway/studio-v2.21.0-beta.6/releases/notes/studio-v2.21.0-beta.6.md",
+  "released_at": "2026-12-11T21:18:43.452Z",
   "assets": {
     "darwin-arm64": {
-      "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.21.0-beta.5/NH-Studio-2.21.0-beta.5-mac-arm64.dmg",
-      "sha256": "cf0ae0418c16f2b15deceb7ac8837af4ab85e6346073469df618ec004f430fd0",
-      "size": 123788273
+      "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.21.0-beta.6/NH-Studio-2.21.0-beta.6-mac-arm64.dmg",
+      "sha256": "6e24e8b5b91ce9e61f094b59d2cd3e293b4ff0fd1292cc32b45e673be3502667",
+      "size": 123806069
     },
     "darwin-x64": {
-      "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.21.0-beta.5/NH-Studio-2.21.0-beta.5-mac-x64.dmg",
-      "sha256": "51a1d5a14818c0a1906d473156e4ac421d756a018dc9a91bea4c5119e2d8694a",
-      "size": 129512533
+      "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.21.0-beta.6/NH-Studio-2.21.0-beta.6-mac-x64.dmg",
+      "sha256": "65e7e3cf8ca3267168b65c25819ff19ba32ae9922ff49dbc503f1070d2d51fec",
+      "size": 129519761
     },
     "win32-x64": {
-      "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.21.0-beta.5/NH-Studio-2.21.0-beta.5-win-x64.exe",
-      "sha256": "4ec354ef1604900c8a7ba0c0b89eafa660ab30709436d39ff4e4e25b0c3d784e",
-      "size": 123775978
+      "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.21.0-beta.6/NH-Studio-2.21.0-beta.6-win-x64.exe",
+      "sha256": "c7ec73c63d73e6cc4cf1a6d729b9e196799098f524ed181aa3d4489514367525",
+      "size": 123778954
     },
     "linux-x64": {
-      "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.21.0-beta.5/NH-Studio-2.21.0-beta.5-linux-x86_64.AppImage",
-      "sha256": "0ddfb884ab6613018dd4675b5acd839248036b198e9b1cd5435d5fdb95364750",
-      "size": 128709319
+      "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.21.0-beta.6/NH-Studio-2.21.0-beta.6-linux-x86_64.AppImage",
+      "sha256": "29db7847df174610289705bdbc6b31c1ac49cd89afbc5add5c375072de4cb44d",
+      "size": 128709262
     }
   }
 }
