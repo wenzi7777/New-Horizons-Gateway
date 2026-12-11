@@ -211,6 +211,7 @@ export class MockStudioApi implements StudioApi {
     theme: 'auto',
     locale: 'system',
     uiStyle: 'modern',
+    wiredEnabled: true,
     dataFolder: '/Users/lab/Documents/NH Studio',
   };
   private status: HostStatus;
@@ -478,6 +479,7 @@ export class MockStudioApi implements StudioApi {
   async updateSettings(patch: Partial<StudioSettings>): Promise<void> {
     const before = this.settings;
     this.settings = { ...before, ...patch };
+    if (patch.wiredEnabled !== undefined) this.wired = { ...this.wired, enabled: patch.wiredEnabled };
     const reconnect =
       before.serverTarget !== this.settings.serverTarget ||
       before.manualUrl !== this.settings.manualUrl ||
@@ -920,6 +922,7 @@ export class MockStudioApi implements StudioApi {
 
   private wired: StudioSnapshot['wired'] = {
     supported: true,
+    enabled: true,
     phase: 'none',
     attachCount: 0,
     waiting: 0,

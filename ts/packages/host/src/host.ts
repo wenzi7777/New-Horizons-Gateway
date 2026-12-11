@@ -56,7 +56,7 @@ import { RecordingCatalog, recordingDirectory, recordingIdOf } from './recording
 import { recoverCaptures } from './recovery';
 import { relayToken } from './sync/config';
 import { LatestThrottle } from './throttle';
-import { WiredManager } from './wired';
+import { WIRED_ENABLED_KEY, WiredManager } from './wired';
 import {
   configPatchFromSettings,
   deviceView,
@@ -991,6 +991,7 @@ export class AppHost implements HostStore {
       const token = relayToken(config);
       if (token !== tokenBefore) run.upstream()?.updateServer(config.server_url, token);
       run.upstream()?.applyRelay();
+      if (patch.wiredEnabled !== undefined) run.wired.applyEnabled();
     }
     this.changed();
   }
@@ -1027,6 +1028,7 @@ export class AppHost implements HostStore {
     const n = this.native;
     return {
       supported: typeof n.serialOpen === 'function',
+      enabled: this.configStore?.snapshot()[WIRED_ENABLED_KEY] !== false,
       phase: 'none',
       attachCount: 0,
       waiting: 0,

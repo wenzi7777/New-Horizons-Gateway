@@ -23,7 +23,7 @@ describe('boardArtFor', () => {
 
 describe('board drawings', () => {
   for (const art of BOARD_ARTS) {
-    const model = MODEL[art.id];
+    const model = MODEL[art.id as keyof typeof MODEL];
     it(`${art.id}: FPC contacts sit on the board and match boardPins`, () => {
       const pins = boardArtPins(art, model);
       const board = BOARD_PINS.find((b) => b.hardwareModel === model)!;

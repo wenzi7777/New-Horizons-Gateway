@@ -244,4 +244,42 @@ describe('wired device', () => {
     await settle();
     expect(host.wired().phase).toBe('attaching');
   });
+
+  it('turning the wired connection off lets go of the board; on again attaches it', async () => {
+    const native = new SerialNative();
+    native.ports = [PORT];
+    const host = new AppHost({
+      native,
+      clientType: 'studio',
+      platform: 'darwin',
+      connector: new OfflineConnector(),
+      share: async () => {},
+      logger: { info() {}, warn() {}, error() {} },
+      tickIntervalMs: 60_000,
+    });
+    hosts.push(host);
+    await host.start();
+    await settle();
+    native.fromDevice(wire.USB_TYPE_HELLO, hello());
+    await settle();
+    expect(host.wired().phase).toBe('ready');
+    expect(host.wired().enabled).toBe(true);
+
+    await host.updateSettings({ wiredEnabled: false });
+    await settle();
+    expect(host.wired().enabled).toBe(false);
+    expect(host.wired().phase).toBe('none');
+    expect(native.open.size).toBe(0);
+    // A board plugged in while it is off stays alone.
+    native.plug([]);
+    native.plug([PORT]);
+    await settle();
+    expect(host.wired().phase).toBe('none');
+    expect(native.open.size).toBe(0);
+
+    await host.updateSettings({ wiredEnabled: true });
+    await settle();
+    expect(host.wired().enabled).toBe(true);
+    expect(host.wired().phase).toBe('attaching');
+  });
 });

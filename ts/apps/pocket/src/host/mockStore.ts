@@ -81,6 +81,7 @@ export class MockPocketStore implements PocketStore {
     theme: 'auto',
     locale: 'system',
     uiStyle: 'modern',
+    wiredEnabled: true,
   };
   private statusValue: HostStatus;
   private deviceList: MockDevice[];
@@ -365,6 +366,7 @@ export class MockPocketStore implements PocketStore {
   async updateSettings(patch: Partial<PocketSettings>): Promise<void> {
     const before = this.settingsValue;
     this.settingsValue = { ...before, ...patch };
+    if (patch.wiredEnabled !== undefined) this.wiredValue = { ...this.wiredValue, enabled: patch.wiredEnabled };
     const reconnect =
       before.serverTarget !== this.settingsValue.serverTarget ||
       before.manualUrl !== this.settingsValue.manualUrl ||
@@ -670,6 +672,7 @@ export class MockPocketStore implements PocketStore {
 
   private wiredValue: WiredView = {
     supported: true,
+    enabled: true,
     phase: 'none',
     attachCount: 0,
     waiting: 0,

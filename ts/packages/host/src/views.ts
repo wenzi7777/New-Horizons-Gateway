@@ -1,6 +1,7 @@
 // Engine records -> the contract's plain views (pure functions, tested in
 // test/views.test.ts), and the settings <-> GatewayConfig mapping.
 import type { DeviceHint, GatewayConfig, RawConfig, TargetMode } from '@nhgw/core';
+import { WIRED_ENABLED_KEY } from './wired';
 import type { Timeline } from '@nhgw/engine';
 
 import type {
@@ -460,6 +461,7 @@ export function settingsFromConfig(config: GatewayConfig): HostSettings {
     theme: oneOf(config[APP_KEYS.theme], ['auto', 'light', 'dark'] as const, 'auto'),
     locale: oneOf(config[APP_KEYS.locale], ['system', 'en', 'ja', 'zh-CN'] as const, 'system'),
     uiStyle: oneOf(config[APP_KEYS.uiStyle], ['modern', 'classic'] as const, 'modern'),
+    wiredEnabled: config[WIRED_ENABLED_KEY] !== false,
   };
 }
 
@@ -476,5 +478,6 @@ export function configPatchFromSettings(patch: Partial<HostSettings>, defaultNam
   if (patch.theme !== undefined) out[APP_KEYS.theme] = patch.theme;
   if (patch.locale !== undefined) out[APP_KEYS.locale] = patch.locale;
   if (patch.uiStyle !== undefined) out[APP_KEYS.uiStyle] = patch.uiStyle;
+  if (patch.wiredEnabled !== undefined) out[WIRED_ENABLED_KEY] = patch.wiredEnabled;
   return out;
 }

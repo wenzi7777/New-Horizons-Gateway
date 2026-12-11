@@ -114,6 +114,7 @@ const SETTINGS_KEYS: Record<keyof StudioSettings, 'string' | 'boolean'> = {
   displayName: 'string',
   serverTarget: 'string',
   manualUrl: 'string',
+  wiredEnabled: 'boolean',
   relayEnabled: 'boolean',
   offerPolicy: 'string',
   syncPolicy: 'string',

@@ -1,8 +1,10 @@
 // The wired (USB) device, docked at the bottom of every page (one at a time).
 //
-// Plugging a board in plays the insert card: it rises from the bottom, the
-// cable slides into the board's port, a check pops once the device said
-// hello, and the card settles into the dock. Unplugging drops the dock away.
+// Plugging a board in plays the insert card (WiredBoardArt: the board's real
+// drawing, the plug dropping into its USB-C port, the LEDs as the device
+// shows them, a check and the details once the device said hello); then the
+// card settles into the dock, whose icon is the same board with its version,
+// ID and port written on it. Unplugging drops the dock away.
 // Clicking the dock opens the device's settings (where its Wi-Fi is set up);
 // the dock also holds the relay-to-server setting (menu + Apply) and, while
 // the board reads noisily on USB, the advice to go wireless.
@@ -13,6 +15,7 @@ import type { WiredRecordingStopped, WiredView } from '@nhgw/host';
 import { useStudio } from '../../state/studio';
 import { OnOffApply } from '../ui';
 import { useWired, useWiredT } from './useWired';
+import { WiredInsertScene, WiredTile } from './WiredBoardArt';
 import './wired.css';
 
 /** How long the insert card stays after the hello before it settles into the dock. */
@@ -102,7 +105,7 @@ export function WiredDock({ onOpen }: { onOpen: (uid: string, section?: string) 
 
   if (!shown) {
     // Nothing plugged in: a small marker says the cable works here.
-    if (!wired?.supported) return stopDialog;
+    if (!wired?.supported || !wired.enabled) return stopDialog;
     return (
       <>
         {stopDialog}
@@ -150,15 +153,12 @@ export function WiredDock({ onOpen }: { onOpen: (uid: string, section?: string) 
             title={wt('openSettings')}
             onClick={() => device && onOpen(device.uid, 'connection')}
           >
-            <span className="wired-dock-icon" aria-hidden="true">
-              <Cable size={18} strokeWidth={1.8} />
-              <span className={`wired-dock-led phase-${view.phase}`} />
-            </span>
+            <WiredTile view={view} />
             <span className="wired-dock-text">
               <span className="wired-dock-name">{name}</span>
               <span className="wired-dock-meta">
                 {phaseText}
-                {device ? ` · ${device.model} · ${device.firmware}` : ''}
+                {device ? ` · ${wt('firmwareLabel')} ${device.firmware}` : ''}
               </span>
             </span>
             {device ? <ChevronRight className="wired-dock-chevron" size={16} aria-hidden="true" /> : null}
@@ -264,32 +264,14 @@ function RecordingStoppedDialog({ notice, onClose }: { notice: WiredRecordingSto
   );
 }
 
-/** The plug-in card: a cable sliding into the board, then a check. */
+/** The plug-in card: the board, the plug dropping into its port, then a check and the details. */
 function InsertCard({ view, leaving }: { view: WiredView; leaving: boolean }) {
   const wt = useWiredT();
   const ready = view.phase === 'ready';
   const name = view.device?.name || view.port?.name || '';
   return (
     <div className={`wired-insert${leaving ? ' leaving' : ''}${ready ? ' ready' : ''}`} role="status">
-      <svg className="wired-insert-art" viewBox="0 0 220 84" aria-hidden="true">
-        {/* the cable and its USB-C plug, sliding in from the left */}
-        <g className="wired-insert-plug">
-          <path d="M-40 42 H58" className="wired-cable" />
-          <rect x="56" y="31" width="34" height="22" rx="6" className="wired-plug-body" />
-          <rect x="88" y="36.5" width="16" height="11" rx="5.5" className="wired-plug-tip" />
-        </g>
-        {/* the board with its port on the left edge */}
-        <g className="wired-insert-board">
-          <rect x="108" y="14" width="92" height="56" rx="9" className="wired-board" />
-          <rect x="102" y="35" width="14" height="14" rx="4" className="wired-port" />
-          <rect x="132" y="28" width="22" height="22" rx="3" className="wired-chip" />
-          <circle cx="180" cy="28" r="3.5" className="wired-led" />
-        </g>
-        <g className="wired-insert-check" transform="translate(186 62)">
-          <circle r="13" />
-          <path d="M-5.5 0.5 L-1.5 4.5 L6 -4" />
-        </g>
-      </svg>
+      <WiredInsertScene view={view} />
       <div className="wired-insert-text">
         <strong>{wt('insertTitle')}</strong>
         <span>{ready ? wt('insertConnected', { name }) : wt('insertConnecting')}</span>

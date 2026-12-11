@@ -6,14 +6,15 @@
 // the device's page (Wi-Fi setup at its top); the dock also says whether the
 // device is relayed to the server, and warns that USB disturbs the readings.
 import { useRouter } from 'expo-router';
-import { AlertTriangle, Cable, Check, ChevronRight, Unplug } from 'lucide-react-native';
+import { AlertTriangle, Cable, ChevronRight, Unplug } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Animated, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import type { WiredView } from '@nhgw/host';
 
 import { useStore } from '../store';
 import { useTheme } from '../theme';
 import { useWired, useWiredT } from '../wired';
+import { WiredInsertScene, WiredTile } from './WiredBoardArt';
 
 const INSERT_HOLD_MS = 1100;
 const INSERT_MAX_MS = 4000;
@@ -91,7 +92,6 @@ export function WiredDock() {
         : view.phase === 'error'
           ? wt('phaseError', { port: view.port?.name, error: view.error })
           : wt('phaseAttaching');
-  const led = view.phase === 'ready' ? colors.success : view.phase === 'attaching' ? colors.warning : colors.danger;
 
   const offset = theme.reduceMotion ? 0 : 56;
   return (
@@ -112,10 +112,7 @@ export function WiredDock() {
             onPress={() => device && router.push({ pathname: '/device/[uid]', params: { uid: device.uid } })}
             style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}
           >
-            <View style={[styles.icon, { backgroundColor: colors.accentSoft }]}>
-              <Cable size={18} color={colors.accent} />
-              <View style={[styles.led, { backgroundColor: led, borderColor: colors.panelSolid }]} />
-            </View>
+            <WiredTile view={view} width={96} />
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text numberOfLines={1} style={{ color: colors.text, fontSize: 15, fontWeight: '600' }}>
                 {name}
@@ -165,7 +162,7 @@ export function WiredIdleMarker({ bottom }: { bottom: number }) {
   const wt = useWiredT();
   const [open, setOpen] = useState(false);
   const fade = useRef(new Animated.Value(0)).current;
-  const idle = wired.supported && wired.phase === 'none';
+  const idle = wired.supported && wired.enabled && wired.phase === 'none';
   const dismissed = wired.waiting > 0;
 
   useEffect(() => {
@@ -217,28 +214,15 @@ function InsertCard({ view, leaving, onGone }: { view: WiredView; leaving: boole
   const { colors } = theme;
   const wt = useWiredT();
   const rise = useRef(new Animated.Value(0)).current;
-  const plug = useRef(new Animated.Value(0)).current;
-  const check = useRef(new Animated.Value(0)).current;
   const ready = view.phase === 'ready';
   const reduce = theme.reduceMotion;
+  const window = useWindowDimensions();
+  const sceneWidth = Math.min(window.width - 32 - 28, 360);
 
   useEffect(() => {
-    if (reduce) {
-      Animated.timing(rise, { toValue: 1, duration: 180, useNativeDriver: true }).start();
-      plug.setValue(1);
-      return;
-    }
-    Animated.parallel([
-      Animated.spring(rise, { toValue: 1, damping: 14, stiffness: 170, mass: 0.9, useNativeDriver: true }),
-      Animated.sequence([Animated.delay(220), Animated.spring(plug, { toValue: 1, damping: 13, stiffness: 160, useNativeDriver: true })]),
-    ]).start();
-  }, [rise, plug, reduce]);
-
-  useEffect(() => {
-    if (!ready) return;
-    if (reduce) check.setValue(1);
-    else Animated.spring(check, { toValue: 1, damping: 9, stiffness: 220, useNativeDriver: true }).start();
-  }, [ready, check, reduce]);
+    if (reduce) Animated.timing(rise, { toValue: 1, duration: 180, useNativeDriver: true }).start();
+    else Animated.spring(rise, { toValue: 1, damping: 14, stiffness: 170, mass: 0.9, useNativeDriver: true }).start();
+  }, [rise, reduce]);
 
   useEffect(() => {
     if (!leaving) return;
@@ -262,24 +246,10 @@ function InsertCard({ view, leaving, onGone }: { view: WiredView; leaving: boole
         },
       ]}
     >
-      <View style={styles.art}>
-        <Animated.View style={[styles.plugRow, { transform: [{ translateX: plug.interpolate({ inputRange: [0, 1], outputRange: [-34, 0] }) }] }]}>
-          <View style={[styles.cable, { backgroundColor: colors.textDim }]} />
-          <View style={[styles.plugBody, { backgroundColor: colors.textMuted }]} />
-          <View style={[styles.plugTip, { backgroundColor: colors.lineStrong }]} />
-        </Animated.View>
-        <View style={[styles.board, { backgroundColor: colors.accentSoft, borderColor: colors.accent }]}>
-          <View style={[styles.port, { backgroundColor: colors.panelSolid, borderColor: colors.accent }]} />
-          <View style={[styles.chip, { backgroundColor: colors.accent }]} />
-          <View style={[styles.boardLed, { backgroundColor: ready ? colors.success : colors.textDim }]} />
-        </View>
-        <Animated.View style={[styles.check, { backgroundColor: colors.success, opacity: check, transform: [{ scale: check.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] }) }] }]}>
-          <Check size={14} color={colors.onAccent} strokeWidth={3} />
-        </Animated.View>
-      </View>
-      <View style={{ flex: 1, gap: 2 }}>
+      <WiredInsertScene view={view} width={sceneWidth} />
+      <View style={{ gap: 2, alignItems: 'center' }}>
         <Text style={{ color: colors.text, fontSize: 15, fontWeight: '600' }}>{wt('insertTitle')}</Text>
-        <Text numberOfLines={2} style={{ color: colors.textMuted, fontSize: 13 }}>
+        <Text numberOfLines={2} style={{ color: colors.textMuted, fontSize: 13, textAlign: 'center' }}>
           {ready ? wt('insertConnected', { name }) : wt('insertConnecting')}
         </Text>
       </View>
@@ -319,8 +289,6 @@ const styles = StyleSheet.create({
   },
   dock: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 16, paddingVertical: 8, gap: 6 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  icon: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  led: { position: 'absolute', right: -2, bottom: -2, width: 11, height: 11, borderRadius: 6, borderWidth: 2 },
   unplug: { padding: 6 },
   notice: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 },
   insert: {
@@ -328,10 +296,11 @@ const styles = StyleSheet.create({
     left: 16,
     right: 16,
     bottom: 12,
-    flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
-    padding: 14,
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingTop: 8,
+    paddingBottom: 14,
     borderRadius: 16,
     borderWidth: StyleSheet.hairlineWidth,
     elevation: 6,
@@ -340,14 +309,4 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 4 },
   },
-  art: { width: 132, height: 56, justifyContent: 'center' },
-  plugRow: { position: 'absolute', left: 0, top: 21, flexDirection: 'row', alignItems: 'center' },
-  cable: { width: 30, height: 5, borderRadius: 3 },
-  plugBody: { width: 24, height: 16, borderRadius: 5 },
-  plugTip: { width: 12, height: 8, borderRadius: 4 },
-  board: { position: 'absolute', left: 64, top: 6, width: 66, height: 44, borderRadius: 8, borderWidth: 1.5 },
-  port: { position: 'absolute', left: -6, top: 15, width: 11, height: 12, borderRadius: 3, borderWidth: 1.5 },
-  chip: { position: 'absolute', left: 20, top: 12, width: 16, height: 16, borderRadius: 3, opacity: 0.35 },
-  boardLed: { position: 'absolute', right: 8, top: 8, width: 7, height: 7, borderRadius: 4 },
-  check: { position: 'absolute', right: -6, bottom: -2, width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
 });

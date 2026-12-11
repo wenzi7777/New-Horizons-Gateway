@@ -15,11 +15,13 @@ import { isValidServerUrl } from '../format';
 import { useI18n } from '../i18n';
 import { usePocketSync, useSettings, useStore } from '../store';
 import { useTheme } from '../theme';
+import { useWiredT } from '../wired';
 
-const STEPS = ['server', 'account', 'sync', 'devices'] as const;
+const STEPS = ['server', 'account', 'sync', 'devices', 'wired'] as const;
 
 export function OnboardingScreen({ onDone }: { onDone: () => void }) {
   const { t } = useI18n();
+  const wt = useWiredT();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const store = useStore();
@@ -163,6 +165,37 @@ export function OnboardingScreen({ onDone }: { onDone: () => void }) {
                 </Pressable>
               );
             })}
+          </Card>
+        ) : null}
+
+        {step === 'wired' ? (
+          <Card>
+            <Body style={{ fontWeight: '600', fontSize: 17 }}>{wt('enableTitle')}</Body>
+            <Caption>{wt('enableCopy')}</Caption>
+            {([true, false] as const).map((on) => {
+              const selected = settings.wiredEnabled === on;
+              return (
+                <Pressable
+                  key={String(on)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: selected }}
+                  onPress={() => save({ wiredEnabled: on })}
+                  style={({ pressed }) => ({
+                    gap: 4,
+                    padding: 14,
+                    borderRadius: 12,
+                    borderWidth: 1,
+                    borderColor: selected ? theme.colors.accent : theme.colors.line,
+                    backgroundColor: selected ? theme.colors.accentSoft : theme.colors.panelSoft,
+                    opacity: pressed ? 0.85 : 1,
+                  })}
+                >
+                  <Text style={{ color: theme.colors.text, fontWeight: '600' }}>{wt(on ? 'enableOn' : 'enableOff')}</Text>
+                  <Caption>{wt(on ? 'enableOnCopy' : 'enableOffCopy')}</Caption>
+                </Pressable>
+              );
+            })}
+            <Caption>{wt('enableNote')}</Caption>
           </Card>
         ) : null}
 

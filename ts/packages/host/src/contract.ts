@@ -33,6 +33,8 @@ export interface HostSettings {
   locale: Locale | 'system';
   /** 'modern': the board illustration with callouts (default); 'classic': the plain cards. */
   uiStyle: UiStyle;
+  /** Use boards plugged in by USB (default on). Off: no board is opened and the wired marker is hidden. */
+  wiredEnabled: boolean;
 }
 
 export type UiStyle = 'modern' | 'classic';
@@ -302,6 +304,8 @@ export interface WiredView {
    * busy); error: the port could not be opened (`error`).
    */
   phase: 'none' | 'attaching' | 'ready' | 'lost' | 'error';
+  /** The wired link is turned on (setup wizard / settings); off: no board is opened. */
+  enabled: boolean;
   attachCount: number;
   /** Other boards plugged in, waiting: one wired device at a time. */
   waiting: number;

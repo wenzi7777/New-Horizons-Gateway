@@ -30,6 +30,8 @@ import type { RawCaptures } from './rawCaptures';
 export const WIRED_FORWARD_KEY = 'wired_forward';
 /** Config: keep the board's charger off while wired (default true: charging disturbs the readings). */
 export const WIRED_PAUSE_CHARGE_KEY = 'wired_pause_charge';
+/** Whether this app uses boards on the cable at all (default on; the wizard and settings turn it off). */
+export const WIRED_ENABLED_KEY = 'wired_enabled';
 
 const LOG_LINES = 200;
 /** How long `streaming` stays true after the last sensor packet. */
@@ -187,6 +189,13 @@ export class WiredManager {
     this.options.changed();
   }
 
+  /** After the wired switch (settings) changed: off closes the open link and leaves every port alone. */
+  applyEnabled(): void {
+    if (this.enabled()) this.attachNext();
+    else if (this.active) this.detach(true);
+    this.options.changed();
+  }
+
   /** Closes the link and leaves the port alone until it is plugged in again. */
   disconnect(): void {
     const active = this.active;
@@ -215,7 +224,7 @@ export class WiredManager {
     const active = this.active;
     const waiting = this.ports.filter((p) => p.id !== active?.port.id && !this.dismissed.has(p.id) && !this.closedHold.has(p.id)).length;
     if (!active) {
-      return { supported: this.supported, phase: 'none', attachCount: this.attachCount, waiting, port: null, device: null, forward: false, pauseCharge: this.pauseCharge(), chargePaused: false, streaming: false, noisy: false, error: '', recordingStopped: this.recordingStopped };
+      return { supported: this.supported, enabled: this.enabled(), phase: 'none', attachCount: this.attachCount, waiting, port: null, device: null, forward: false, pauseCharge: this.pauseCharge(), chargePaused: false, streaming: false, noisy: false, error: '', recordingStopped: this.recordingStopped };
     }
     const snap: WiredLinkSnapshot | null = active.link?.snapshot() ?? null;
     const hello = snap?.hello ?? null;
@@ -229,6 +238,7 @@ export class WiredManager {
     const now = this.options.clock.monotonicMs();
     return {
       supported: this.supported,
+      enabled: this.enabled(),
       phase,
       attachCount: this.attachCount,
       waiting,
@@ -260,7 +270,7 @@ export class WiredManager {
   }
 
   private attachNext(): void {
-    if (this.active || !this.supported) return;
+    if (this.active || !this.supported || !this.enabled()) return;
     const port = this.ports.find((p) => !this.dismissed.has(p.id) && !this.closedHold.has(p.id));
     if (port) this.attach(port);
   }
@@ -412,6 +422,10 @@ export class WiredManager {
   private forwardOf(uid: string): boolean {
     if (!this.options.relayOn()) return false;
     return this.forwardMap()[uid] ?? true;
+  }
+
+  private enabled(): boolean {
+    return this.options.configStore.snapshot()[WIRED_ENABLED_KEY] !== false;
   }
 
   private pauseCharge(): boolean {

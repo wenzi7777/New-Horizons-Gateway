@@ -1,5 +1,6 @@
 // The first-run guide: which server, sign in with a Desktop account, whether
-// recordings upload on their own, and which devices this app takes. Shown
+// recordings upload on their own, which devices this app takes and whether
+// boards plugged in by USB are used (on by default). Shown
 // once after the splash (AppPrefs.onboardingDone); Settings → General opens
 // it again. Every step can be skipped; each answer is saved as it is made.
 import { useEffect, useMemo, useState } from 'react';
@@ -11,13 +12,15 @@ import { syncApi } from '../areas/sync/api';
 import { isValidServerUrl } from '../lib/format';
 import { useStudio } from '../state/studio';
 import { AnimatedBrandMark } from './BrandArt';
+import { useWiredT } from './wired/useWired';
 import { Field, Notice, Segmented, TextInput } from './ui';
 
-const STEPS = ['server', 'account', 'sync', 'devices'] as const;
+const STEPS = ['server', 'account', 'sync', 'devices', 'wired'] as const;
 type Step = (typeof STEPS)[number];
 
 export function Onboarding({ onDone }: { onDone: () => void }) {
   const { t, api, snapshot, updateSettings, errorText } = useStudio();
+  const wt = useWiredT();
   const sync = useMemo(() => syncApi(api), [api]);
   const app = useMemo(() => appApi(api), [api]);
   const [step, setStep] = useState<Step>('server');
@@ -181,6 +184,32 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
                 </button>
               ))}
             </div>
+          </section>
+        ) : null}
+
+        {step === 'wired' ? (
+          <section className="onboarding-body">
+            <h3>{wt('enableTitle')}</h3>
+            <p>{wt('enableCopy')}</p>
+            <div className="onboarding-choices" role="radiogroup" aria-label={wt('enableTitle')}>
+              {([true, false] as const).map((on) => {
+                const selected = (settings?.wiredEnabled ?? true) === on;
+                return (
+                  <button
+                    key={String(on)}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    className={`onboarding-choice${selected ? ' selected' : ''}`}
+                    onClick={() => void updateSettings({ wiredEnabled: on })}
+                  >
+                    <strong>{wt(on ? 'enableOn' : 'enableOff')}</strong>
+                    <span>{wt(on ? 'enableOnCopy' : 'enableOffCopy')}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="field-note">{wt('enableNote')}</p>
           </section>
         ) : null}
 

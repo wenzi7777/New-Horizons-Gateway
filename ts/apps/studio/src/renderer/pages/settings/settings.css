@@ -97,3 +97,6 @@
     flex-wrap: wrap;
   }
 }
+
+/* An "On / Off + Apply" row (Devices → Wired connection). */
+.settings-onoff { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

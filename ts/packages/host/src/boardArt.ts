@@ -67,7 +67,8 @@ export type FpcContacts = {
 };
 
 export type BoardArt = {
-  id: BoardArtId;
+  /** 'generic': the plain board drawn for models without a real drawing (wiredScene). */
+  id: BoardArtId | 'generic';
   width: number;
   height: number;
   holes: readonly { x: number; y: number; d: number }[];

@@ -205,7 +205,10 @@ describe('views', () => {
       theme: 'auto',
       uiStyle: 'modern',
       locale: 'system',
+      wiredEnabled: true,
     });
+    expect(configPatchFromSettings({ wiredEnabled: false })).toEqual({ wired_enabled: false });
+    expect(settingsFromConfig(normalizeConfig({ ...config, wired_enabled: false })).wiredEnabled).toBe(false);
     const patch = configPatchFromSettings({ relayEnabled: false, serverTarget: 'manual', manualUrl: ' ws://10.0.0.1:5051/x ', locale: 'ja' });
     expect(patch).toEqual({ pocket_relay_enabled: false, target_mode: 'manual', manual_url: 'ws://10.0.0.1:5051/x', pocket_locale: 'ja' });
     const next = settingsFromConfig(normalizeConfig({ ...config, ...patch }));

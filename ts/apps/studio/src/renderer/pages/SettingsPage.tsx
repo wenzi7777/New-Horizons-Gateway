@@ -12,7 +12,8 @@ import { appApi } from '../areas/app/api';
 import { useAreaT } from '../areas/i18n';
 import SyncSettingsSection from '../areas/sync/SettingsSection';
 import { AnimatedBrandMark, UAizuLogo } from '../components/BrandArt';
-import { Card, Disclosure, Facts, Field, Notice, StatusDot, SwitchRow, useConfirm, NumberInput, Select, TextInput } from '../components/ui';
+import { Card, Disclosure, Facts, Field, Notice, OnOffApply, StatusDot, SwitchRow, useConfirm, NumberInput, Select, TextInput } from '../components/ui';
+import { useWiredT } from '../components/wired/useWired';
 import { formatBytes, formatDateTime, formatTime, isValidServerUrl, isValidStudioId } from '../lib/format';
 import { LANGUAGE_NAMES, LOCALE_SETTINGS, type LocaleSetting } from '../lib/locale';
 import type { Route } from '../lib/navigation';
@@ -272,6 +273,22 @@ function ConnectionSection({ st }: { st: ST }) {
   );
 }
 
+/** Settings → Devices: whether boards plugged in by USB are used (the wizard's last step). */
+function WiredEnableCard() {
+  const { snapshot, updateSettings, exec } = useStudio();
+  const wt = useWiredT();
+  const on = (snapshot?.settings as StudioSettings | undefined)?.wiredEnabled ?? true;
+  const supported = snapshot?.wired?.supported ?? false;
+  return (
+    <Card title={wt('enableTitle')} copy={wt('enableSettingHint')}>
+      <div className="settings-onoff">
+        <span>{wt('enableTitle')}</span>
+        <OnOffApply checked={on} disabled={!supported} label={wt('enableTitle')} onApply={(wiredEnabled) => void exec(wt('enableTitle'), () => updateSettings({ wiredEnabled }))} />
+      </div>
+    </Card>
+  );
+}
+
 function DevicesSection({ st }: { st: ST }) {
   const { t, snapshot, updateSettings, exec, api } = useStudio();
   const [confirmUi, confirm] = useConfirm();
@@ -294,6 +311,7 @@ function DevicesSection({ st }: { st: ST }) {
         />
         <p className="field-note">{settings.offerPolicy === 'managed' ? t('policyManagedCopy') : t('policyAllCopy')}</p>
       </Card>
+      <WiredEnableCard />
       <Card title={st('managedTitle')} copy={st('managedCopy')}>
         {devices.length === 0 ? <p className="muted">{st('noManaged')}</p> : null}
         <ul className="settings-rows">

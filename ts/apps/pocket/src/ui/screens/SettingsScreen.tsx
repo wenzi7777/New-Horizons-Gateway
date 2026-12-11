@@ -36,6 +36,7 @@ import { syncBaseUrl, type UiStyle } from '@nhgw/host';
 import { usePocketSync, usePocketUpdater, useSettings, useStatus, useStore } from '../store';
 import { useTheme } from '../theme';
 import { ChoiceSegment } from '../components/ChoiceSegment';
+import { useWired, useWiredT } from '../wired';
 
 const SYNC_ERROR_KEYS: Record<string, 'syncErrCredentials' | 'syncErrMissing' | 'syncErrNetwork' | 'syncErrNotAdmin' | 'syncErrNoServer' | 'syncErrUnsupported'> = {
   invalid_credentials: 'syncErrCredentials',
@@ -177,6 +178,41 @@ const LANGUAGES: readonly { value: Locale | 'system'; label: string | null }[] =
   { value: 'ja', label: '日本語' },
   { value: 'zh-CN', label: '简体中文' },
 ];
+
+/** Whether boards plugged in by USB are used (the setup wizard's last step): On / Off + Apply. */
+function WiredEnableCard() {
+  const { t } = useI18n();
+  const wt = useWiredT();
+  const settings = useSettings();
+  const wired = useWired();
+  const save = useSave();
+  const [draft, setDraft] = useState(settings.wiredEnabled);
+  useEffect(() => setDraft(settings.wiredEnabled), [settings.wiredEnabled]);
+  if (!wired.supported) return null;
+  return (
+    <>
+      <SectionHeader title={wt('enableTitle')} />
+      <Card>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Body style={{ flex: 1 }}>{wt('enableTitle')}</Body>
+          <View style={{ width: 96 }}>
+            <Select
+              label={wt('enableTitle')}
+              options={[
+                { value: 'on' as const, label: t('onOffOn') },
+                { value: 'off' as const, label: t('onOffOff') },
+              ]}
+              value={draft ? 'on' : 'off'}
+              onChange={(v) => setDraft(v === 'on')}
+            />
+          </View>
+          <Button label={wt('apply')} compact disabled={draft === settings.wiredEnabled} onPress={() => void save({ wiredEnabled: draft }, true)} />
+        </View>
+        <Caption>{wt('enableSettingHint')}</Caption>
+      </Card>
+    </>
+  );
+}
 
 function useSave() {
   const store = useStore();
@@ -501,6 +537,7 @@ export function SettingsScreen() {
         />
         <Caption>{settings.offerPolicy === 'managed' ? t('policyManagedCopy') : t('policyAllCopy')}</Caption>
       </Card>
+      <WiredEnableCard />
 
       <SectionHeader title={t('sectionSync')} />
       <Card>
