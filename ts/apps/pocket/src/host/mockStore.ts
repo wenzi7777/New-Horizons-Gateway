@@ -680,6 +680,7 @@ export class MockPocketStore implements PocketStore {
     chargePaused: false,
     streaming: false,
     noisy: true,
+    recordingStopped: null,
     error: '',
   };
   private wiredTimer: ReturnType<typeof setTimeout> | null = null;

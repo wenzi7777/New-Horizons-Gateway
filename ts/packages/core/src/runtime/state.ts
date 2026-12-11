@@ -211,6 +211,7 @@ export class GatewayState {
     if (!keepConnection) {
       update.connected = connected;
       update.peer = `${peer.ip}:${peer.port}`;
+      update.link = linkOf(peer);
       update.findme_state = connected ? 'attached' : 'disconnected';
     }
     Object.assign(device, update);
@@ -248,8 +249,19 @@ export class GatewayState {
       hardware_model: pyOr(p.hardware_model, pyGet(device, 'hardware_model', '')),
       firmware_version: pyOr(p.firmware_version, pyGet(device, 'firmware_version', '')),
       transport_path: pyOr(p.transport_path, 'arduino_heartbeat'),
+      link: linkOf(peer),
     });
     this.attachActiveClaim(uid, device, now);
+  }
+
+  /** The wired device's cable was pulled: offline, and no longer on USB. */
+  recordWiredDetached(deviceUid: unknown): void {
+    const uid = uidStr(deviceUid);
+    if (!uid) return;
+    const device = this.devices.get(uid);
+    if (device === undefined || device.link !== 'usb') return;
+    device.link = '';
+    this.recordDisconnect(uid);
   }
 
   recordDisconnect(deviceUid: unknown): void {
@@ -504,4 +516,9 @@ export class GatewayState {
     claim.last_error = '';
     device.claim_id = pyGet(claim, 'claim_id', '');
   }
+}
+
+/** `usb` for the wired device's pseudo address (PROTOCOL.md 9), else ''. */
+function linkOf(peer: Address): string {
+  return peer.ip.startsWith('usb:') ? 'usb' : '';
 }

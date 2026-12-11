@@ -16,7 +16,6 @@ import { buildTimeResponse, isTimeRequest } from '../time';
 import { USB_ADDRESS_PREFIX } from '../wired/link';
 
 /** A device on this relay's USB cable (PROTOCOL.md 9), as the Desktop sees it. */
-export const USB_TRANSPORT_PATH = 'arduino_usb';
 import { PROTOCOL, STREAM_PORT } from '../wire';
 import { DiscoveryResponder, MANAGED_OFFER_PRIORITY, NON_OWNER_OFFER_DELAY_MS } from './discovery';
 import { GatewayOperations } from './operations';
@@ -670,6 +669,18 @@ export class GatewayRuntime {
     this.lastGatewayStatusAt = null;
   }
 
+  /**
+   * The wired device's cable is gone (PROTOCOL.md 9): it is offline here
+   * until it comes back over Wi-Fi (FindMe), and no longer `link: usb`.
+   */
+  wiredDetached(deviceUid: string): void {
+    const uid = normalizeDeviceUid(deviceUid);
+    if (!uid) return;
+    this.state.recordWiredDetached(uid);
+    this.arduinoHosts.delete(uid);
+    this.pushStatusSoon();
+  }
+
   updateBlock(): Json {
     return this.updateControl.updateBlock(this.autoApplier.status());
   }
@@ -869,7 +880,7 @@ export class GatewayRuntime {
       this.udpCommands.setSession(deviceUid, addr);
       this.state.recordHeartbeat(
         deviceUid,
-        { device_uid: deviceUid, device_name: `NHOS-${deviceUid}`, protocol: PROTOCOL, transport_path: wired ? USB_TRANSPORT_PATH : 'arduino_heartbeat' },
+        { device_uid: deviceUid, device_name: `NHOS-${deviceUid}`, protocol: PROTOCOL, transport_path: 'arduino_heartbeat' },
         addr,
       );
     } else if (
@@ -884,7 +895,7 @@ export class GatewayRuntime {
       this.state.recordControl(
         deviceUid,
         'status',
-        { device_uid: deviceUid, device_name: `NHOS-${deviceUid}`, protocol: PROTOCOL, transport_path: wired ? USB_TRANSPORT_PATH : 'arduino_udp' },
+        { device_uid: deviceUid, device_name: `NHOS-${deviceUid}`, protocol: PROTOCOL, transport_path: 'arduino_udp' },
         addr,
         true,
       );
@@ -980,9 +991,11 @@ export class GatewayRuntime {
     if (messageType === 'result') {
       if ('cmd' in data && !('command' in data)) data.command = data.cmd;
       if ('ok' in data && !('status' in data)) data.status = pyTruthy(data.ok) ? 'ok' : 'error';
-      setDefault(data, 'transport_path', addr.ip.startsWith(USB_ADDRESS_PREFIX) ? USB_TRANSPORT_PATH : 'arduino_udp');
+      setDefault(data, 'transport_path', 'arduino_udp');
       this.udpCommands.handleResult(deviceUid, data);
     }
+    // On this relay's USB cable (PROTOCOL.md 9): the server shows the device as wired.
+    if (addr.ip.startsWith(USB_ADDRESS_PREFIX)) data.link = 'usb';
     this.state.recordControl(deviceUid, messageType, data, addr, true, this.upstreamLink.gatewayId);
     if (this.forwards(deviceUid)) this.upstreamLink.sendDeviceMessage(messageType, data);
     this.notify('message', (o) => o.onDeviceMessage?.(messageType, data, addr));

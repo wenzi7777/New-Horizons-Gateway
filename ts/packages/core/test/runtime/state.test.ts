@@ -48,6 +48,18 @@ describe('GatewayState', () => {
     expect(snap.devices[0]!.findme_state).toBe('disconnected');
   });
 
+  it('a device on the USB cable is reported link usb until it is unplugged', () => {
+    const clock = { t: 1000 };
+    const state = make({ t: clock, controlStaleSec: 16 });
+    state.recordHeartbeat(UID, {}, { ip: 'usb:cu.usbmodem1101', port: 0 });
+    expect(state.snapshot([]).devices[0]).toMatchObject({ link: 'usb', connected: true });
+    state.recordWiredDetached(UID);
+    expect(state.snapshot([]).devices[0]).toMatchObject({ link: '', connected: false });
+    // Back on Wi-Fi.
+    state.recordHeartbeat(UID, {}, PEER);
+    expect(state.snapshot([]).devices[0]).toMatchObject({ link: '', connected: true });
+  });
+
   it('device is pruned after prune_after_sec of inactivity', () => {
     const clock = { t: 1000 };
     const state = make({ t: clock, controlStaleSec: 16, pruneAfterSec: 300 });

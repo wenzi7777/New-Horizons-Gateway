@@ -50,6 +50,8 @@ export interface WiredHello {
   native_usb: boolean;
   max_rate_bps: number;
   charge_paused: boolean;
+  /** The device turned its radio off for the link (firmware v2.10.0-beta.2+). */
+  radio_off: boolean;
   link_caps: { stream: boolean; usb_clean: boolean };
 }
 
@@ -67,6 +69,11 @@ export interface WiredLinkOptions {
   onLog?(text: string): void;
   /** pause_charge sent with every open (the board's charger stays off while linked). */
   pauseCharge?: boolean;
+  /**
+   * This relay, sent with every open: a device attached to another relay
+   * tells that one it moved here (PROTOCOL.md 9).
+   */
+  relay?: () => { id: string; name: string };
 }
 
 export interface WiredLinkSnapshot {
@@ -102,6 +109,7 @@ function toHello(value: Record<string, unknown>): WiredHello | null {
     native_usb: value.native_usb === true,
     max_rate_bps: Number(value.max_rate_bps ?? 0) || 0,
     charge_paused: value.charge_paused === true,
+    radio_off: value.radio_off === true,
     link_caps: { stream: caps.stream !== false, usb_clean: caps.usb_clean === true },
   };
 }
@@ -137,7 +145,16 @@ export class WiredLink {
   open(): void {
     this.openedAt = this.options.clock.monotonicMs();
     this.setPhase('opening');
-    this.sendLink({ op: 'open', pause_charge: this.pauseCharge });
+    this.sendOpen();
+  }
+
+  private sendOpen(): void {
+    const relay = this.options.relay?.();
+    this.sendLink({
+      op: 'open',
+      pause_charge: this.pauseCharge,
+      ...(relay && relay.id ? { relay_id: relay.id, relay_name: relay.name } : {}),
+    });
   }
 
   /** Tells the device to go back to its boot transport. Safe on a dead port. */
@@ -154,7 +171,7 @@ export class WiredLink {
 
   setPauseCharge(pause: boolean): void {
     this.pauseCharge = pause;
-    if (this.phaseValue === 'ready') this.sendLink({ op: 'open', pause_charge: pause });
+    if (this.phaseValue === 'ready') this.sendOpen();
   }
 
   /** Bytes read from the port. */

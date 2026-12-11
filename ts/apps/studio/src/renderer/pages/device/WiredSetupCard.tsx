@@ -33,6 +33,7 @@ export function WiredSetupCard({ device, status, send }: { device: DeviceView; s
   const wt = useWiredT();
   const [scan, setScan] = useState<WifiScan | null>(null);
   const [scanning, setScanning] = useState(false);
+  const [scanError, setScanError] = useState('');
   const [choice, setChoice] = useState('');
   const [manualSsid, setManualSsid] = useState('');
   const [password, setPassword] = useState('');
@@ -52,14 +53,21 @@ export function WiredSetupCard({ device, status, send }: { device: DeviceView; s
   // Scan: the first request starts it, then poll until the device says it is done.
   const runScan = async () => {
     setScanning(true);
+    setScanError('');
     try {
       let refresh = true;
       for (let i = 0; i < 20 && alive.current; i++) {
         const outcome = await api.sendCommand(device.uid, wifiScanCommand(refresh));
         refresh = false;
-        if (!outcome.ok) break;
+        if (!outcome.ok) {
+          if (alive.current) setScanError(wt('wifiScanFailed'));
+          break;
+        }
         const next = parseWifiScan(outcome.data);
-        if (alive.current) setScan(next);
+        if (alive.current) {
+          setScan(next);
+          if (next.error) setScanError(wt('wifiScanFailed'));
+        }
         if (!next.scanning) break;
         await new Promise((resolve) => setTimeout(resolve, WIFI_SCAN_POLL_MS));
       }
@@ -89,7 +97,7 @@ export function WiredSetupCard({ device, status, send }: { device: DeviceView; s
     try {
       const outcome = await send(wt('wifiApply'), setWifiCommand(ssid, needsPassword ? password : ''), { success: false });
       const state = wifiStateOf(outcome.data);
-      if (outcome.ok && state?.connected) setResult({ ok: true, text: wt('wifiDone', { ssid, ip: state.ip }) });
+      if (outcome.ok && (state?.connected || state?.verified)) setResult({ ok: true, text: wt('wifiDone', { ssid, ip: state.ip }) });
       else setResult({ ok: false, text: wt('wifiFailed', { ssid }) });
     } finally {
       setJoining(false);
@@ -116,7 +124,7 @@ export function WiredSetupCard({ device, status, send }: { device: DeviceView; s
         <OnOffApply checked={wired.pauseCharge} label={wt('pauseChargeLabel')} onApply={(on) => void exec(wt('pauseChargeLabel'), () => api.setWiredPauseCharge(on))} />
       </div>
       <p className="muted">
-        {wt('wifiNow')}: {now === null ? '-' : now.connected ? wt('wifiConnectedNow', { ip: now.ip, rssi: now.rssi }) : now.setupActive ? wt('wifiSetupAp') : wt('wifiNotConnected')}
+        {wt('wifiNow')}: {now === null ? '-' : now.wired ? wt('wifiOffWired') : now.connected ? wt('wifiConnectedNow', { ip: now.ip, rssi: now.rssi }) : now.setupActive ? wt('wifiSetupAp') : wt('wifiNotConnected')}
       </p>
 
       <div className="wired-wifi-actions">
@@ -128,7 +136,7 @@ export function WiredSetupCard({ device, status, send }: { device: DeviceView; s
         <span className="muted small">{wt('wifi5gHint')}</span>
       </div>
       <ul className="wired-wifi-list" role="listbox" aria-label={wt('wifiNetwork')}>
-        {networks.length === 0 && !scanning ? <li className="muted">{wt('wifiNone')}</li> : null}
+        {networks.length === 0 && !scanning && !scanError ? <li className="muted">{wt('wifiNone')}</li> : null}
         {networks.map((n) => (
           <li key={n.ssid}>
             <button type="button" role="option" aria-selected={choice === n.ssid} className={`wired-wifi-item${choice === n.ssid ? ' selected' : ''}`} onClick={() => setChoice(n.ssid)}>
@@ -147,6 +155,7 @@ export function WiredSetupCard({ device, status, send }: { device: DeviceView; s
           </button>
         </li>
       </ul>
+      {scanError && !scanning ? <Notice kind="error">{scanError}</Notice> : null}
 
       <div className="wired-wifi-form">
         {choice === OTHER ? (

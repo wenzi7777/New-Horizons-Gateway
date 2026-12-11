@@ -41,6 +41,7 @@ export function WiredSetupCard({ uid }: { uid: string }) {
   const [manualSsid, setManualSsid] = useState('');
   const [password, setPassword] = useState('');
   const [joining, setJoining] = useState(false);
+  const [scanError, setScanError] = useState('');
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
   const savedTransport = bootTransportOf(status);
   const [transport, setTransport] = useState<BootTransport>(savedTransport ?? 'wifi_udp');
@@ -59,14 +60,21 @@ export function WiredSetupCard({ uid }: { uid: string }) {
 
   const runScan = async () => {
     setScanning(true);
+    setScanError('');
     try {
       let refresh = true;
       for (let i = 0; i < 20 && alive.current; i++) {
         const outcome = await store.sendCommand(uid, wifiScanCommand(refresh));
         refresh = false;
-        if (!outcome.ok) break;
+        if (!outcome.ok) {
+          if (alive.current) setScanError(wt('wifiScanFailed'));
+          break;
+        }
         const next = parseWifiScan(outcome.data);
-        if (alive.current) setScan(next);
+        if (alive.current) {
+          setScan(next);
+          if (next.error) setScanError(wt('wifiScanFailed'));
+        }
         if (!next.scanning) break;
         await new Promise((resolve) => setTimeout(resolve, WIFI_SCAN_POLL_MS));
       }
@@ -99,7 +107,7 @@ export function WiredSetupCard({ uid }: { uid: string }) {
     try {
       const outcome = await store.sendCommand(uid, setWifiCommand(ssid, needsPassword ? password : ''));
       const state = wifiStateOf(outcome.data);
-      if (outcome.ok && state?.connected) setResult({ ok: true, text: wt('wifiDone', { ssid, ip: state.ip }) });
+      if (outcome.ok && (state?.connected || state?.verified)) setResult({ ok: true, text: wt('wifiDone', { ssid, ip: state.ip }) });
       else setResult({ ok: false, text: wt('wifiFailed', { ssid }) });
     } finally {
       if (alive.current) setJoining(false);
@@ -134,14 +142,19 @@ export function WiredSetupCard({ uid }: { uid: string }) {
 
       <SectionHeader
         title={wt('wifiTitle')}
-        caption={`${wt('wifiNow')}: ${now === null ? '-' : now.connected ? wt('wifiConnectedNow', { ip: now.ip, rssi: now.rssi }) : now.setupActive ? wt('wifiSetupAp') : wt('wifiNotConnected')}`}
+        caption={`${wt('wifiNow')}: ${now === null ? '-' : now.wired ? wt('wifiOffWired') : now.connected ? wt('wifiConnectedNow', { ip: now.ip, rssi: now.rssi }) : now.setupActive ? wt('wifiSetupAp') : wt('wifiNotConnected')}`}
         trailing={<Button label={scanning ? wt('wifiScanning') : wt('wifiScan')} icon={RefreshCw} compact busy={scanning} disabled={scanning || joining} onPress={() => void runScan()} />}
       />
       <Caption>{wt('wifiCopy')}</Caption>
       <Card padded={false}>
-        {networks.length === 0 && !scanning ? (
+        {networks.length === 0 && !scanning && !scanError ? (
           <View style={{ padding: 16 }}>
             <Caption>{wt('wifiNone')}</Caption>
+          </View>
+        ) : null}
+        {scanError && !scanning ? (
+          <View style={{ padding: 16 }}>
+            <Caption style={{ color: colors.danger }}>{scanError}</Caption>
           </View>
         ) : null}
         {networks.map((n) => (

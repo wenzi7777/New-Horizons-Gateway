@@ -31,7 +31,7 @@ const en = {
   recordMessage: '{device} is plugged in by USB, which disturbs its readings. For clean data, set its Wi-Fi up, unplug the cable and record wirelessly.',
   recordAnyway: 'Record anyway',
   wifiTitle: 'Wi-Fi setup over USB',
-  wifiCopy: 'Choose the network the device should join. Once it is connected, unplug the cable: this {app} keeps the device over Wi-Fi.',
+  wifiCopy: 'Choose the network the device should join. While it is on the cable its Wi-Fi stays off and it streams over USB only; once unplugged it joins this network and this {app} keeps it over Wi-Fi.',
   wifiNow: 'Wi-Fi now',
   wifiConnectedNow: 'Connected · {ip} · {rssi} dBm',
   wifiNotConnected: 'Not connected',
@@ -46,7 +46,7 @@ const en = {
   wifiOpenNetwork: 'Open network',
   wifiApply: 'Apply',
   wifiApplying: 'Joining… (up to 10 s)',
-  wifiDone: 'Connected to {ssid} ({ip}). You can unplug the cable now.',
+  wifiDone: '{ssid} works ({ip}). The device joins it once you unplug the cable.',
   wifiFailed: 'Could not join {ssid}. Check the password; the device only sees 2.4 GHz networks.',
   wifi5gHint: 'Only 2.4 GHz networks are listed.',
   transportTitle: 'When unplugged, connect through',
@@ -55,6 +55,12 @@ const en = {
   transportHint: 'Takes effect after the device restarts.',
   transportSaved: 'Saved. Restart the device to use it.',
   apply: 'Apply',
+  wifiOffWired: 'Off while on the cable (streaming over USB)',
+  wifiScanFailed: 'The scan did not work. Try again.',
+  recStoppedTitle: 'Recording stopped',
+  recStoppedUnplugged: '{name} was unplugged, so its recording was stopped and saved. Start it again once the device is back on wireless.',
+  recStoppedPlugged: '{name} was plugged in by USB, so its wireless recording was stopped and saved. Start it again to record over the cable.',
+  ok: 'OK',
 } as const;
 
 export type WiredStringKey = keyof typeof en;
@@ -87,7 +93,7 @@ const ja: Record<WiredStringKey, string> = {
   recordMessage: '{device} は USB で接続されていて、読み値が乱れます。きれいなデータには Wi-Fi を設定し、ケーブルを抜いて無線で記録してください。',
   recordAnyway: 'このまま記録',
   wifiTitle: 'USB で Wi-Fi を設定',
-  wifiCopy: 'デバイスが接続するネットワークを選んでください。接続できたらケーブルを抜いても、この {app} が Wi-Fi で引き続き管理します。',
+  wifiCopy: 'デバイスが接続するネットワークを選んでください。ケーブル接続中は Wi-Fi をオフにして USB だけで送信し、抜くとこのネットワークに接続して、この {app} が Wi-Fi で引き継ぎます。',
   wifiNow: '現在の Wi-Fi',
   wifiConnectedNow: '接続済み · {ip} · {rssi} dBm',
   wifiNotConnected: '未接続',
@@ -102,7 +108,7 @@ const ja: Record<WiredStringKey, string> = {
   wifiOpenNetwork: 'パスワードなし',
   wifiApply: '適用',
   wifiApplying: '接続中…（最大 10 秒）',
-  wifiDone: '{ssid} に接続しました（{ip}）。ケーブルを抜いて大丈夫です。',
+  wifiDone: '{ssid} に接続できることを確認しました（{ip}）。ケーブルを抜くとこのネットワークを使います。',
   wifiFailed: '{ssid} に接続できません。パスワードを確認してください。2.4 GHz のネットワークのみ対応です。',
   wifi5gHint: '2.4 GHz のネットワークのみ表示されます。',
   transportTitle: 'ケーブルを抜いたときの接続先',
@@ -111,6 +117,12 @@ const ja: Record<WiredStringKey, string> = {
   transportHint: 'デバイスの再起動後に反映されます。',
   transportSaved: '保存しました。デバイスを再起動すると反映されます。',
   apply: '適用',
+  wifiOffWired: 'ケーブル接続中はオフ（USB で送信中）',
+  wifiScanFailed: 'スキャンできませんでした。もう一度お試しください。',
+  recStoppedTitle: '記録を停止しました',
+  recStoppedUnplugged: '{name} のケーブルが抜かれたため、記録を停止して保存しました。無線に切り替わったら記録をやり直してください。',
+  recStoppedPlugged: '{name} が USB で接続されたため、無線での記録を停止して保存しました。ケーブル経由で記録するにはもう一度開始してください。',
+  ok: 'OK',
 };
 
 const zhCN: Record<WiredStringKey, string> = {
@@ -141,7 +153,7 @@ const zhCN: Record<WiredStringKey, string> = {
   recordMessage: '{device} 正通过 USB 连接，读数会受干扰。要得到干净的数据，请先配好 Wi-Fi，拔掉数据线后用无线录制。',
   recordAnyway: '仍要录制',
   wifiTitle: '通过 USB 设置 Wi-Fi',
-  wifiCopy: '选择设备要连接的网络。连上之后即可拔掉数据线，此 {app} 会继续通过 Wi-Fi 管理设备。',
+  wifiCopy: '选择设备要连接的网络。插着数据线时设备会关闭 Wi-Fi，只通过 USB 传输；拔线后会连接这个网络，由这个 {app} 通过 Wi-Fi 接管。',
   wifiNow: '当前 Wi-Fi',
   wifiConnectedNow: '已连接 · {ip} · {rssi} dBm',
   wifiNotConnected: '未连接',
@@ -156,7 +168,7 @@ const zhCN: Record<WiredStringKey, string> = {
   wifiOpenNetwork: '无密码',
   wifiApply: '应用',
   wifiApplying: '正在连接…（最多 10 秒）',
-  wifiDone: '已连接到 {ssid}（{ip}）。现在可以拔掉数据线了。',
+  wifiDone: '已确认可以连接 {ssid}（{ip}）。拔掉数据线后设备就会使用这个网络。',
   wifiFailed: '无法连接 {ssid}。请检查密码；设备只支持 2.4 GHz 网络。',
   wifi5gHint: '只会列出 2.4 GHz 网络。',
   transportTitle: '拔掉数据线后的连接方式',
@@ -165,6 +177,12 @@ const zhCN: Record<WiredStringKey, string> = {
   transportHint: '设备重启后生效。',
   transportSaved: '已保存。重启设备后生效。',
   apply: '应用',
+  wifiOffWired: '插着数据线时关闭（正在通过 USB 传输）',
+  wifiScanFailed: '扫描失败，请重试。',
+  recStoppedTitle: '录制已停止',
+  recStoppedUnplugged: '{name} 的数据线已拔出，录制已停止并保存。设备切换到无线后请重新开始录制。',
+  recStoppedPlugged: '{name} 已通过 USB 连接，无线录制已停止并保存。要通过数据线录制，请重新开始。',
+  ok: '确定',
 };
 
 export const WIRED_STRINGS: Readonly<Record<Locale, Readonly<Record<WiredStringKey, string>>>> = { en, ja, 'zh-CN': zhCN };

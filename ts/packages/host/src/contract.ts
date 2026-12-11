@@ -327,6 +327,19 @@ export interface WiredView {
   /** Readings are disturbed while on USB (the board says so): suggest wireless. */
   noisy: boolean;
   error: string;
+  /**
+   * The last recording stopped because the device moved between the cable
+   * and wireless (plugged in or unplugged mid-recording). `seq` grows with
+   * each: the app shows a notice once per seq.
+   */
+  recordingStopped: WiredRecordingStopped | null;
+}
+
+export interface WiredRecordingStopped {
+  seq: number;
+  reason: 'plugged' | 'unplugged';
+  uid: string;
+  name: string;
 }
 
 export interface HostStore {

@@ -8,7 +8,7 @@
 // the board reads noisily on USB, the advice to go wireless.
 import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Cable, ChevronRight, Unplug, Wifi } from 'lucide-react';
-import type { WiredView } from '@nhgw/host';
+import type { WiredRecordingStopped, WiredView } from '@nhgw/host';
 
 import { useStudio } from '../../state/studio';
 import { OnOffApply } from '../ui';
@@ -34,6 +34,24 @@ export function WiredDock({ onOpen }: { onOpen: (uid: string, section?: string) 
   const [busy, setBusy] = useState(false);
 
   const attached = wired !== null && wired.phase !== 'none';
+
+  // A recording the switch between cable and wireless stopped: tell once.
+  const [stopNotice, setStopNotice] = useState<WiredRecordingStopped | null>(null);
+  const seenStopSeq = useRef<number | null>(null);
+  const stopSeq = wired?.recordingStopped?.seq ?? 0;
+  useEffect(() => {
+    if (wired === null) return;
+    if (seenStopSeq.current === null) {
+      seenStopSeq.current = stopSeq;
+      return;
+    }
+    if (stopSeq > seenStopSeq.current) {
+      seenStopSeq.current = stopSeq;
+      setStopNotice(wired.recordingStopped);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stopSeq, wired === null]);
+  const stopDialog = stopNotice ? <RecordingStoppedDialog notice={stopNotice} onClose={() => setStopNotice(null)} /> : null;
 
   // A new cable: play the insert card.
   useEffect(() => {
@@ -73,7 +91,7 @@ export function WiredDock({ onOpen }: { onOpen: (uid: string, section?: string) 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attached, wired]);
 
-  if (!shown) return null;
+  if (!shown) return stopDialog;
   const view = attached && wired ? wired : shown;
   const device = view.device;
   const name = device?.name || view.port?.name || '';
@@ -97,6 +115,7 @@ export function WiredDock({ onOpen }: { onOpen: (uid: string, section?: string) 
 
   return (
     <>
+      {stopDialog}
       {insert !== 'off' ? <InsertCard view={view} leaving={insert === 'leaving'} /> : null}
       {/* The dock rises as the card settles into it. */}
       {insert === 'in' ? null : (
@@ -164,6 +183,38 @@ export function WiredDock({ onOpen }: { onOpen: (uid: string, section?: string) 
       </section>
       )}
     </>
+  );
+}
+
+/** The recording stopped because the device moved between the cable and wireless. */
+function RecordingStoppedDialog({ notice, onClose }: { notice: WiredRecordingStopped; onClose: () => void }) {
+  const wt = useWiredT();
+  const okRef = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => okRef.current?.focus(), []);
+  const key = notice.reason === 'plugged' ? 'recStoppedPlugged' : 'recStoppedUnplugged';
+  return (
+    <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+      <div
+        className="modal-panel confirm-modal-panel"
+        role="alertdialog"
+        aria-modal="true"
+        aria-label={wt('recStoppedTitle')}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') onClose();
+        }}
+      >
+        <div className="modal-icon" aria-hidden="true">
+          <AlertTriangle size={34} />
+        </div>
+        <h3>{wt('recStoppedTitle')}</h3>
+        <p>{wt(key, { name: notice.name })}</p>
+        <div className="actions">
+          <button ref={okRef} className="button primary" type="button" onClick={onClose}>
+            {wt('ok')}
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 

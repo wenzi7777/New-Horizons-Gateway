@@ -22,7 +22,7 @@ import {
   type WiredHello,
   type WiredLinkSnapshot,
 } from '@nhgw/core';
-import type { WiredView } from './contract';
+import type { WiredRecordingStopped, WiredView } from './contract';
 import type { HostNative, SerialEvent, SerialPortInfo } from './nativeApi';
 import type { RawCaptures } from './rawCaptures';
 
@@ -48,6 +48,15 @@ export interface WiredManagerOptions {
   /** Feeds a datagram to the runtime (with the host's clock bookkeeping). */
   deliver: (data: Uint8Array, from: { ip: string; port: number }, rxEpochUs: number) => void;
   changed: () => void;
+  /** Sent with every open: this relay (its id and the app's name). */
+  relay: () => { id: string; name: string };
+  /** Asks the device for a status (after it is plugged in: the server shows it wired at once). */
+  requestStatus: (uid: string) => void;
+  /**
+   * The device moved between the cable and wireless: stops its recording if
+   * one runs (the file is closed normally). Whether one was stopped.
+   */
+  stopRecording: (uid: string) => Promise<boolean>;
 }
 
 type Active = {
@@ -67,6 +76,7 @@ export class WiredManager {
   private nextToken = 1;
   private attachCount = 0;
   private lastStreamAt: number | null = null;
+  private recordingStopped: WiredRecordingStopped | null = null;
   private readonly logLines: string[] = [];
   private logTail = '';
 
@@ -177,7 +187,7 @@ export class WiredManager {
     const active = this.active;
     const waiting = this.ports.filter((p) => p.id !== active?.port.id && !this.dismissed.has(p.id)).length;
     if (!active) {
-      return { supported: this.supported, phase: 'none', attachCount: this.attachCount, waiting, port: null, device: null, forward: false, pauseCharge: this.pauseCharge(), chargePaused: false, streaming: false, noisy: false, error: '' };
+      return { supported: this.supported, phase: 'none', attachCount: this.attachCount, waiting, port: null, device: null, forward: false, pauseCharge: this.pauseCharge(), chargePaused: false, streaming: false, noisy: false, error: '', recordingStopped: this.recordingStopped };
     }
     const snap: WiredLinkSnapshot | null = active.link?.snapshot() ?? null;
     const hello = snap?.hello ?? null;
@@ -202,6 +212,7 @@ export class WiredManager {
       streaming: this.lastStreamAt !== null && now - this.lastStreamAt < STREAMING_HOLD_MS,
       noisy: hello ? !hello.link_caps.usb_clean : false,
       error: active.error,
+      recordingStopped: this.recordingStopped,
     };
   }
 
@@ -256,6 +267,7 @@ export class WiredManager {
         portId: port.id,
         clock: this.options.clock,
         pauseCharge: this.pauseCharge(),
+        relay: this.options.relay,
         write: (data) => native.serialWrite!(port.id, bytesToBase64(data)),
         onDatagram: (data, from, rx) => {
           const uid = link.hello?.device_uid;
@@ -282,6 +294,7 @@ export class WiredManager {
     const uid = hello.device_uid;
     const { configStore, runtime, logger } = this.options;
     if (active.pinnedUid && active.pinnedUid !== uid) runtime.udpCommands.unpinSession(active.pinnedUid);
+    const fresh = active.pinnedUid !== uid;
     active.pinnedUid = uid;
     runtime.udpCommands.pinSession(uid, link.address);
     // Plugged in here = this host's device, like an adopt.
@@ -289,7 +302,28 @@ export class WiredManager {
       configStore.manage(uid).catch((error: unknown) => logger.warn(`wired: manage ${uid}: ${String(error)}`));
     }
     logger.info(`wired: ${hello.device_name} (${hello.hardware_model} ${hello.firmware_version}) on ${active.port.name}`);
+    if (fresh) {
+      // Was it recording over Wi-Fi? The stream now comes over the cable.
+      this.stopRecordingFor(uid, hello.device_name, 'plugged');
+      try {
+        this.options.requestStatus(uid);
+      } catch (error) {
+        logger.warn(`wired: status ${uid}: ${String(error)}`);
+      }
+    }
     this.options.changed();
+  }
+
+  private stopRecordingFor(uid: string, name: string, reason: WiredRecordingStopped['reason']): void {
+    this.options
+      .stopRecording(uid)
+      .then((stopped) => {
+        if (!stopped) return;
+        this.options.logger.info(`wired: ${uid} ${reason}: recording stopped`);
+        this.recordingStopped = { seq: (this.recordingStopped?.seq ?? 0) + 1, reason, uid, name };
+        this.options.changed();
+      })
+      .catch((error: unknown) => this.options.logger.warn(`wired: stop recording ${uid}: ${String(error)}`));
   }
 
   private detach(closeLink: boolean): void {
@@ -297,7 +331,13 @@ export class WiredManager {
     if (!active) return;
     this.active = null;
     this.lastStreamAt = null;
-    if (active.pinnedUid) this.options.runtime.udpCommands.unpinSession(active.pinnedUid);
+    if (active.pinnedUid) {
+      const uid = active.pinnedUid;
+      this.options.runtime.udpCommands.unpinSession(uid);
+      // Offline here until it is back on Wi-Fi; no longer shown as wired.
+      this.options.runtime.wiredDetached(uid);
+      this.stopRecordingFor(uid, active.link?.hello?.device_name ?? uid, 'unplugged');
+    }
     this.options.routing.setLink(null);
     if (active.link) {
       if (closeLink) active.link.close();

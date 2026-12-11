@@ -930,6 +930,7 @@ export class MockStudioApi implements StudioApi {
     chargePaused: false,
     streaming: false,
     noisy: true,
+    recordingStopped: null,
     error: '',
   };
 

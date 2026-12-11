@@ -8,7 +8,7 @@
 import { useRouter } from 'expo-router';
 import { AlertTriangle, Cable, Check, ChevronRight, Unplug } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { WiredView } from '@nhgw/host';
 
 import { useStore } from '../store';
@@ -32,6 +32,22 @@ export function WiredDock() {
   const [insert, setInsert] = useState<'off' | 'in' | 'leaving'>('off');
   const [shown, setShown] = useState<WiredView | null>(null);
   const dock = useRef(new Animated.Value(0)).current;
+
+  // A recording the switch between cable and wireless stopped: tell once.
+  const seenStopSeq = useRef<number | null>(null);
+  const stopSeq = wired.recordingStopped?.seq ?? 0;
+  useEffect(() => {
+    if (seenStopSeq.current === null) {
+      seenStopSeq.current = stopSeq;
+      return;
+    }
+    const notice = wired.recordingStopped;
+    if (!notice || stopSeq <= seenStopSeq.current) return;
+    seenStopSeq.current = stopSeq;
+    const key = notice.reason === 'plugged' ? 'recStoppedPlugged' : 'recStoppedUnplugged';
+    Alert.alert(wt('recStoppedTitle'), wt(key, { name: notice.name }), [{ text: wt('ok') }]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stopSeq]);
 
   useEffect(() => {
     if (attached && wired.attachCount > seenAttach.current) {

@@ -704,6 +704,16 @@ export class AppHost implements HostStore {
       relayOn,
       deliver: (bytes, from, rxEpochUs) => this.clock.withWallUs(rxEpochUs, () => runtime.onUdpPacket(bytes, from, rxEpochUs)),
       changed: () => this.changed(),
+      relay: () => ({ id: String(configStore.snapshot().gateway_id ?? ''), name: this.productName }),
+      requestStatus: (uid) => {
+        void this.sendCommand(uid, { command: 'status' });
+      },
+      stopRecording: async (uid) => {
+        const key = service.table.resolveKnownDeviceUid(uid) || uid.toUpperCase();
+        if (!service.recordingEnabled(key)) return false;
+        const outcome = await this.setRecording(key, false);
+        return outcome.ok;
+      },
     });
     runtime.setForwardPolicy((uid) => wired.forwards(uid));
     const subscriptions: Running['subscriptions'] = [];
@@ -1028,6 +1038,7 @@ export class AppHost implements HostStore {
       streaming: false,
       noisy: false,
       error: '',
+      recordingStopped: null,
     };
   }
 

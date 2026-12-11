@@ -102,6 +102,7 @@ const HELLO: WiredHello = {
   native_usb: true,
   max_rate_bps: 8_000_000,
   charge_paused: true,
+  radio_off: true,
   link_caps: { stream: true, usb_clean: false },
 };
 
@@ -125,6 +126,7 @@ function linkHarness() {
     },
     onDatagram: (data, from) => datagrams.push({ data, from: from.ip }),
     onPhase: (p) => phases.push(p),
+    relay: () => ({ id: 'studio-0a0b0c0d', name: 'NH Studio' }),
     onHello: (h) => hellos.push(h),
     onLog: (t) => logs.push(t),
   });
@@ -136,7 +138,7 @@ describe('WiredLink', () => {
   it('opens with pause_charge, becomes ready on the hello, and pings every second', () => {
     const h = linkHarness();
     h.link.open();
-    expect(h.linkOps()).toEqual([{ op: 'open', pause_charge: true }]);
+    expect(h.linkOps()).toEqual([{ op: 'open', pause_charge: true, relay_id: 'studio-0a0b0c0d', relay_name: 'NH Studio' }]);
     h.link.onBytes(deviceFrame(USB_TYPE_HELLO, HELLO));
     expect(h.link.phase).toBe('ready');
     expect(h.hellos[0]).toEqual(HELLO);

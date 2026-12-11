@@ -4,8 +4,14 @@
 // and `scanning: true`; the app polls without refresh until scanning ends.
 
 export type WifiNetwork = { ssid: string; rssi: number; open: boolean };
-export type WifiScan = { scanning: boolean; networks: WifiNetwork[] };
-export type WifiState = { connected: boolean; ip: string; rssi: number; setupActive: boolean };
+/** `error`: the device's scan failed (it kept its last list); '' otherwise. */
+export type WifiScan = { scanning: boolean; networks: WifiNetwork[]; error: string };
+/**
+ * `wired`: the device is on the USB cable, its radio off (PROTOCOL.md 9).
+ * `verified`: a set_wifi while wired joined the network (connected, ip) to
+ * test it and turned the radio off again; it joins once unplugged.
+ */
+export type WifiState = { connected: boolean; ip: string; rssi: number; setupActive: boolean; wired: boolean; verified: boolean; ssid: string };
 
 /** How often the app asks again while the device is scanning. */
 export const WIFI_SCAN_POLL_MS = 800;
@@ -27,14 +33,22 @@ export function parseWifiScan(data: unknown): WifiScan {
     networks.push({ ssid, rssi: Number(n.rssi) || 0, open: n.open === true });
   }
   networks.sort((a, b) => b.rssi - a.rssi);
-  return { scanning: d.scanning === true, networks };
+  return { scanning: d.scanning === true, networks, error: typeof d.error === 'string' ? d.error : '' };
 }
 
 /** The `wifi` block of a device status (or of a set_wifi result). */
 export function wifiStateOf(value: unknown): WifiState | null {
   const w = rec(value);
   if (typeof w.connected !== 'boolean') return null;
-  return { connected: w.connected, ip: typeof w.ip === 'string' ? w.ip : '', rssi: Number(w.rssi) || 0, setupActive: w.setup_active === true };
+  return {
+    connected: w.connected,
+    ip: typeof w.ip === 'string' ? w.ip : '',
+    rssi: Number(w.rssi) || 0,
+    setupActive: w.setup_active === true,
+    wired: w.wired === true,
+    verified: w.verified === true,
+    ssid: typeof w.ssid === 'string' ? w.ssid : '',
+  };
 }
 
 /** 0..4 bars for an RSSI in dBm. */

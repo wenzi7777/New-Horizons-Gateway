@@ -116,6 +116,9 @@ describe('wired device', () => {
     await settle();
     expect(native.open.has(PORT.id)).toBe(true);
     expect(native.linkOps()).toEqual(['open']);
+    // The open names this relay (a device on another relay tells it it moved).
+    const open = native.written.find((f) => f.type === wire.USB_TYPE_LINK)!;
+    expect(JSON.parse(utf8Decode(open.body))).toMatchObject({ op: 'open', relay_id: expect.stringMatching(/^studio-/) });
     // A second board waits.
     native.plug([PORT, { ...PORT, id: 'COM9', name: 'COM9' }]);
     await settle();
@@ -125,6 +128,8 @@ describe('wired device', () => {
     let view = host.wired();
     expect(view).toMatchObject({ phase: 'ready', attachCount: 1, waiting: 1, noisy: true, forward: true, pauseCharge: true });
     expect(view.device).toMatchObject({ uid: UID, model: 'TIA-CTL v2.0.F' });
+    // Plugged in: a status is asked for at once (the server shows it wired).
+    expect(native.written.some((f) => f.type === wire.USB_TYPE_COMMAND && utf8Decode(f.body).includes('"status"'))).toBe(true);
     // Plugged in here = managed here.
     expect(JSON.parse(native.text('config/studio.json')!).managed_devices).toContain(UID);
 
@@ -148,10 +153,16 @@ describe('wired device', () => {
     expect(host.wired().forward).toBe(false);
     expect(JSON.parse(native.text('config/studio.json')!)[WIRED_FORWARD_KEY]).toEqual({ [UID]: false });
 
+    // Recording over the cable, then unplugged: the recording stops, with a notice.
+    expect((await host.setRecording(UID, true)).ok).toBe(true);
+    expect(host.wired().recordingStopped).toBeNull();
+
     // Unplugged: the waiting board is taken next.
     native.plug([{ ...PORT, id: 'COM9', name: 'COM9' }]);
     await settle();
     view = host.wired();
+    expect(view.recordingStopped).toMatchObject({ seq: 1, reason: 'unplugged', uid: UID });
+    expect(host.devices().find((d) => d.uid === UID)?.recording.enabled).toBe(false);
     expect(view).toMatchObject({ phase: 'attaching', attachCount: 2, waiting: 0, device: null });
     expect(view.port?.id).toBe('COM9');
   });
