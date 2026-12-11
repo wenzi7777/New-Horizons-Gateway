@@ -1,12 +1,12 @@
 {
-  "version": "v2.21.0-beta.1",
-  "notes_url": "https://raw.githubusercontent.com/wenzi7777/New-Horizons-Gateway/studio-v2.21.0-beta.1/releases/notes/studio-v2.21.0-beta.1.md",
-  "released_at": "2026-12-11T13:18:47.032Z",
+  "version": "v2.21.0-beta.2",
+  "notes_url": "https://raw.githubusercontent.com/wenzi7777/New-Horizons-Gateway/studio-v2.21.0-beta.2/releases/notes/studio-v2.21.0-beta.2.md",
+  "released_at": "2026-12-11T16:22:42.119Z",
   "assets": {
     "android": {
-      "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.21.0-beta.1/nh-pocket-v2.21.0-beta.1.apk",
-      "sha256": "63736dd7faaeec7856ec3b9ae65284949e19a765b4c9964e201e92e232d34891",
-      "size": 105027677
+      "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.21.0-beta.2/nh-pocket-v2.21.0-beta.2.apk",
+      "sha256": "1225b0fbb110740cb74c167294d6920b789d8092f9cbc0d37b33af1c914046bf",
+      "size": 105031409
     }
   }
 }
