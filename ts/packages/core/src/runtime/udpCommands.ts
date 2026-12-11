@@ -90,6 +90,12 @@ export class UdpCommandDispatcher {
   readonly ackedResultTimeoutMs: number;
   readonly sessions = new Map<string, Address>();
   readonly sessionSeenAt = new Map<string, number>();
+  /**
+   * Sessions held by a link rather than learned from datagrams (the USB
+   * link, PROTOCOL.md 9): a device's UDP traffic does not move them, and
+   * they do not expire; the link unpins them when it closes.
+   */
+  readonly pinned = new Map<string, Address>();
   /** Keyed (uid, request_id or seq); insertion-ordered like the Python dict. */
   readonly pending = new Map<string, PendingCommand>();
   seq = 0;
@@ -118,11 +124,31 @@ export class UdpCommandDispatcher {
 
   setSession(deviceUid: unknown, addr: Address): string {
     const uid = normalizeDeviceUid(deviceUid);
+    const pinned = uid ? this.pinned.get(uid) : undefined;
+    if (pinned !== undefined && !sameAddress(pinned, addr)) return uid;
     if (uid) {
       this.sessions.set(uid, addr);
       this.sessionSeenAt.set(uid, this.mono());
     }
     return uid;
+  }
+
+  pinSession(deviceUid: unknown, addr: Address): string {
+    const uid = normalizeDeviceUid(deviceUid);
+    if (!uid) return uid;
+    this.pinned.set(uid, addr);
+    this.sessions.set(uid, addr);
+    this.sessionSeenAt.set(uid, this.mono());
+    return uid;
+  }
+
+  /** Ends a pin; the session goes with it, so the next datagram sets a fresh one. */
+  unpinSession(deviceUid: unknown): void {
+    const uid = normalizeDeviceUid(deviceUid);
+    const pinned = uid ? this.pinned.get(uid) : undefined;
+    if (pinned === undefined) return;
+    this.pinned.delete(uid);
+    this.dropSession(uid, pinned);
   }
 
   dropSession(deviceUid: unknown, addr: Address | null = null): void {
@@ -303,7 +329,7 @@ export class UdpCommandDispatcher {
   private pruneStaleSessions(now: number): Set<string> {
     const stale = new Set<string>();
     for (const [uid, seenAt] of [...this.sessionSeenAt]) {
-      if (now - seenAt <= this.sessionTtlSec * 1000) continue;
+      if (now - seenAt <= this.sessionTtlSec * 1000 || this.pinned.has(uid)) continue;
       stale.add(uid);
       this.sessions.delete(uid);
       this.sessionSeenAt.delete(uid);

@@ -89,11 +89,44 @@ export interface HostRaw {
   rawStats(handle: number): RawCaptureStats | null;
 }
 
+/** A serial port that may be an NHOS board (USB VID 0x303A, CH340, CP210x). */
+export type SerialPortInfo = {
+  /** Stable while plugged in (Studio: the path; Pocket: the USB device name). */
+  id: string;
+  /** For people: /dev/cu.usbmodem1101, COM5, "USB JTAG/serial debug unit" ... */
+  name: string;
+  vendorId: number;
+  productId: number;
+};
+
+export type SerialEvent =
+  /** The candidate ports changed (plugged in or out); the full list. */
+  | { type: 'ports'; ports: SerialPortInfo[] }
+  /** Bytes read from an open port, base64. */
+  | { type: 'data'; id: string; data: string }
+  /** An open port closed on its own (unplugged, I/O error). */
+  | { type: 'closed'; id: string; reason: string };
+
+/**
+ * The USB serial half (wired devices, PROTOCOL.md 9). Optional: a native
+ * without it has no wired devices. Native watches for ports itself and
+ * reports every change as a `ports` event.
+ */
+export interface HostSerial {
+  serialPorts(): SerialPortInfo[];
+  /** Opens a port (asking for USB permission where the OS needs it); false if refused or failed. */
+  serialOpen(id: string, baud: number): Promise<boolean>;
+  /** base64; throws when the port is not open. */
+  serialWrite(id: string, base64: string): void;
+  serialClose(id: string): void;
+  addSerialListener(listener: (event: SerialEvent) => void): NativeSubscription;
+}
+
 export interface NativeSubscription {
   remove(): void;
 }
 
-export interface HostNative extends HostFiles, HostRaw {
+export interface HostNative extends HostFiles, HostRaw, Partial<HostSerial> {
   startService(): boolean;
   stopService(): boolean;
   isRunning(): boolean;

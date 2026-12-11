@@ -126,6 +126,11 @@ function makeBackend() {
       setRecording: async (uid, on) => (calls.push(['setRecording', uid, on]), ok),
       timeline: async (id) => (calls.push(['timeline', id]), { buckets: [], durationMs: 0, lostFrames: 0, gaps: 0, events: [] }),
       deleteRecording: async (id) => void calls.push(['deleteRecording', id]),
+      setWiredForward: async (on) => void calls.push(['setWiredForward', on]),
+      setWiredPauseCharge: async (pause) => void calls.push(['setWiredPauseCharge', pause]),
+      disconnectWired: () => void calls.push(['disconnectWired']),
+      reconnectWired: () => void calls.push(['reconnectWired']),
+      wiredLog: () => [],
     },
     change() {
       version += 1;

@@ -65,6 +65,8 @@ import { DeviceHealthCard } from './DeviceHealthCard';
 import { ChoiceSegment } from '../../components/callout/ChoiceSegment';
 import { magnetometerHint } from '@nhgw/host';
 import { MagnetometerCard } from './mag/MagnetometerCard';
+import { WiredSetupCard } from './WiredSetupCard';
+import '../../components/wired/wired.css';
 
 /** A draft that follows the device's value until the user edits it. */
 function useDraft<V>(value: V): [V, (next: V) => void, boolean, () => void] {
@@ -130,7 +132,12 @@ export function DeviceSettings({ device, initialSection }: { device: DeviceView;
   const magAttention = magHint !== null && magHint.state !== 'ok';
 
   const body: Record<DeviceSettingsSectionId, ReactNode> = {
-    connection: <ConnectionCard {...cardProps} record={rec} />,
+    connection: (
+      <>
+        <WiredSetupCard device={device} status={status} send={send} />
+        <ConnectionCard {...cardProps} record={rec} />
+      </>
+    ),
     hardware: (
       <>
         <PinsCard {...cardProps} />

@@ -29,6 +29,7 @@ import { nextMode } from '@nhgw/ui-tokens';
 
 import { BrandMark, StatusDot, Toasts } from './components/ui';
 import { OperationLog } from './components/OperationLog';
+import { WiredDock } from './components/wired/WiredDock';
 import { activeRecordingCount } from './lib/recordings';
 import { formatRoute, NAV_ITEMS, parseRoute, type AreaId, type Route } from './lib/navigation';
 import { useStudio } from './state/studio';
@@ -253,6 +254,7 @@ export function App() {
           </main>
           {logOpen ? <OperationLog onClose={() => setLogOpen(false)} /> : null}
         </div>
+        <WiredDock onOpen={(uid, section) => navigate({ area: 'devices', uid, tab: 'settings', ...(section ? { section } : {}) })} />
       </div>
       <Toasts />
       {onboarding ? <Onboarding onDone={() => setOnboarding(false)} /> : null}

@@ -8,6 +8,7 @@ import { boardArtFor } from '@nhgw/host';
 import type { DeviceView } from '../../../shared/contract';
 import { Heatmap } from '../../components/Heatmap';
 import { Card, Facts, Notice, useConfirm, TextInput } from '../../components/ui';
+import { useRecordGuard } from '../../components/wired/useWired';
 import { rebootCommand, statusCommand } from '../../lib/commands';
 import { formatAgo, frameStats, formatValue } from '../../lib/format';
 import type { Route } from '../../lib/navigation';
@@ -38,13 +39,16 @@ export function DeviceOverview({ device, navigate }: { device: DeviceView; navig
   };
 
   const rec = device.recording;
-  const toggleRecording = () =>
-    run('rec', () =>
+  const recordGuard = useRecordGuard(ask);
+  const toggleRecording = async () => {
+    if (!rec.enabled && !(await recordGuard(device.uid, device.displayName))) return;
+    await run('rec', () =>
       exec(rec.enabled ? t('stopRecording') : t('startRecording'), () => api.setRecording(device.uid, !rec.enabled), {
         uid: device.uid,
         success: rec.enabled ? t('recordingStopped') : t('recordingStarted'),
       }),
     );
+  };
 
   const refresh = () => run('status', () => exec(t('actionStatus'), () => api.sendCommand(device.uid, statusCommand()), { uid: device.uid, payload: statusCommand(), success: t('statusRefreshed') }));
 

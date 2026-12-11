@@ -5,7 +5,10 @@
 //   src/preload/preload.ts  -> dist/preload/preload.cjs  (CJS, sandboxed preload: electron external only)
 //
 // Workspace packages (@nhgw/core, engine, host, ui-tokens, the @nhgw/node
-// adapters) are bundled in, so the packaged app needs no node_modules.
+// adapters) are bundled in. The one exception is `serialport` (USB wired
+// devices): its native binding is loaded from node_modules at run time, so it
+// stays external and electron-builder ships it (a production dependency,
+// asarUnpack'd).
 //
 // Usage: node scripts/build-main.mjs [--dev] [--watch]
 //   --dev    inline source maps, no minify (npm run dev)
@@ -25,7 +28,7 @@ const common = {
   platform: 'node',
   format: 'cjs',
   target: 'node22',
-  external: ['electron'],
+  external: ['electron', 'serialport', '@serialport/*'],
   sourcemap: dev ? 'inline' : false,
   minify: !dev,
   keepNames: true,
@@ -36,7 +39,7 @@ const common = {
 
 const targets = [
   { ...common, entryPoints: ['src/main/main.ts'], outfile: 'dist/main/main.cjs' },
-  { ...common, entryPoints: ['src/preload/preload.ts'], outfile: 'dist/preload/preload.cjs' },
+  { ...common, external: ['electron'], entryPoints: ['src/preload/preload.ts'], outfile: 'dist/preload/preload.cjs' },
 ];
 
 if (watch) {

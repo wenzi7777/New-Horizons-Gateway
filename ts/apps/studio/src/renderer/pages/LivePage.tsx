@@ -11,7 +11,8 @@ import { Circle, Square, X } from 'lucide-react';
 import type { DeviceView } from '../../shared/contract';
 import { ColourScale, Heatmap } from '../components/Heatmap';
 import { ImuPanels } from '../components/ImuPanels';
-import { Field, Notice, Segmented, StatusDot, Checkbox, NumberInput, Select, Slider } from '../components/ui';
+import { Field, Notice, Segmented, StatusDot, Checkbox, NumberInput, Select, Slider, useConfirm } from '../components/ui';
+import { useRecordGuard } from '../components/wired/useWired';
 import { useAreaT } from '../areas/i18n';
 import { computeCop, computePointsCop, interpolateGrid, mirrorProfileSensors, transformGrid, transformPinLabels } from '../lib/visualization';
 import { LIVE_STRINGS } from './liveStrings';
@@ -135,6 +136,8 @@ function LivePanel({ device, range, showCop, no3d, onRemove, onUnavailable3d }: 
   const frame = useLiveFrame(device.online && device.matrix ? device.uid : null);
   const rec = device.recording;
   const [busy, setBusy] = useState(false);
+  const [dialog, ask] = useConfirm();
+  const recordGuard = useRecordGuard(ask);
   const [view, setView] = useState<CardView>({ mode: '2d', rowMirror: false, colMirror: false, transpose: false, dotSize: 1 });
   const mode = no3d ? '2d' : view.mode;
   const label = t('heatmapLabel', { device: device.displayName });
@@ -213,6 +216,7 @@ function LivePanel({ device, range, showCop, no3d, onRemove, onUnavailable3d }: 
   const update = (patch: Partial<CardView>) => setView((v) => ({ ...v, ...patch }));
   return (
     <article className="card live-panel visualization-device-card" aria-label={device.displayName}>
+      {dialog}
       <header className="live-head viz-card-head">
         <StatusDot state={device.online ? 'online' : 'offline'} />
         <h3 className="viz-card-name">{device.displayName}</h3>
@@ -226,6 +230,7 @@ function LivePanel({ device, range, showCop, no3d, onRemove, onUnavailable3d }: 
           disabled={busy || rec.finishing || (!rec.enabled && !device.online)}
           aria-label={`${rec.enabled ? t('stopRecording') : t('startRecording')}: ${device.displayName}`}
           onClick={async () => {
+            if (!rec.enabled && !(await recordGuard(device.uid, device.displayName))) return;
             setBusy(true);
             await exec(rec.enabled ? t('stopRecording') : t('startRecording'), () => api.setRecording(device.uid, !rec.enabled), {
               uid: device.uid,

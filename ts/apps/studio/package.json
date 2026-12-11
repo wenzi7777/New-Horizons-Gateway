@@ -1,7 +1,7 @@
 {
   "name": "@nhgw/studio",
   "productName": "NH Studio",
-  "version": "2.20.0",
+  "version": "2.21.0-beta.1",
   "private": true,
   "description": "New Horizons Studio: manage TIA-CTL devices on this computer, record, and relay to the New Horizons server.",
   "main": "dist/main/main.cjs",
@@ -99,7 +99,11 @@
         }
       ],
       "synopsis": "New Horizons Studio"
-    }
+    },
+    "asarUnpack": [
+      "node_modules/@serialport/bindings-cpp/**"
+    ],
+    "npmRebuild": false
   },
   "devDependencies": {
     "@codemirror/autocomplete": "^6.20.4",
@@ -125,5 +129,8 @@
     "react-dom": "19.3.0",
     "three": "^0.187.0",
     "vite": "^8.3.7"
+  },
+  "dependencies": {
+    "serialport": "^13.0.0"
   }
 }

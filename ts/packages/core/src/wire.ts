@@ -45,3 +45,19 @@ export const TIME_WIRE_VERSION = 1;
 export const TIME_REQ_LEN = 12;
 export const TIME_RESP_LEN = 32;
 export const TIME_FLAG_SYNCED = 0x01;
+
+// USB link frames (spec/PROTOCOL.md 9).
+export const USB_FRAME_DELIMITER = 0x00;
+export const USB_MAX_BODY = 24576;
+export const USB_CRC_INIT = 0xFFFF;
+export const USB_CRC_POLY = 0x1021;
+export const USB_UART_BAUD = 115200;
+export const USB_PING_INTERVAL_MS = 1000;
+export const USB_LINK_TIMEOUT_MS = 3000;
+export const USB_VID = 0x303A;
+export const USB_TYPE_HELLO = 0x01;
+export const USB_TYPE_COMMAND = 0x02;
+export const USB_TYPE_CONTROL = 0x03;
+export const USB_TYPE_LINK = 0x04;
+export const USB_TYPE_STREAM = 0x10;
+export const USB_TYPE_TIME = 0x12;

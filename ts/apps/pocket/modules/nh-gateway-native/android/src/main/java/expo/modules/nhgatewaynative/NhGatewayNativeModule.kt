@@ -12,12 +12,13 @@ import android.os.Process
 import android.os.PowerManager
 import android.provider.Settings
 import android.util.Base64
+import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.net.Inet4Address
 import java.net.NetworkInterface
 
-class NhGatewayNativeModule : Module(), UdpHub.Listener {
+class NhGatewayNativeModule : Module(), UdpHub.Listener, UsbSerialHub.Listener {
   private val context: Context
     get() = requireNotNull(appContext.reactContext).applicationContext
 
@@ -29,14 +30,21 @@ class NhGatewayNativeModule : Module(), UdpHub.Listener {
   override fun definition() = ModuleDefinition {
     Name("NhGatewayNative")
 
-    Events("onDatagram", "onTimeServed", "onUpdateProgress")
+    Events("onDatagram", "onTimeServed", "onUpdateProgress", "onSerial")
 
     OnCreate {
       UdpHub.listener = this@NhGatewayNativeModule
-      appContext.reactContext?.let { NhFiles.init(it.applicationContext) }
+      UsbSerialHub.listener = this@NhGatewayNativeModule
+      appContext.reactContext?.let {
+        NhFiles.init(it.applicationContext)
+        UsbSerialHub.init(it.applicationContext)
+      }
     }
     OnDestroy {
       if (UdpHub.listener === this@NhGatewayNativeModule) UdpHub.listener = null
+      if (UsbSerialHub.listener === this@NhGatewayNativeModule) UsbSerialHub.listener = null
+      UsbSerialHub.stopPolling()
+      UsbSerialHub.closeAll()
       // The JS that held these handles is gone (reload or teardown): close
       // them so nothing keeps writing to a file no one will finish. A capture
       // left this way is converted by the next start's recovery.
@@ -64,6 +72,7 @@ class NhGatewayNativeModule : Module(), UdpHub.Listener {
     Function("quitApp") {
       RawCapture.stopAll()
       NhFiles.closeAll()
+      UsbSerialHub.closeAll()
       context.stopService(Intent(context, GatewayService::class.java))
       appContext.currentActivity?.finishAndRemoveTask()
       Handler(Looper.getMainLooper()).postDelayed({ Process.killProcess(Process.myPid()) }, 400)
@@ -184,6 +193,26 @@ class NhGatewayNativeModule : Module(), UdpHub.Listener {
       power.isIgnoringBatteryOptimizations(context.packageName)
     }
 
+    // -- USB serial (wired boards, UsbSerialHub) ------------------------------------
+
+    Function("serialPorts") {
+      UsbSerialHub.init(context)
+      UsbSerialHub.currentPorts()
+    }
+    /** Polls for boards (and sends onSerial "ports") while on. */
+    Function("serialWatch") { on: Boolean ->
+      UsbSerialHub.init(context)
+      if (on) UsbSerialHub.startPolling() else UsbSerialHub.stopPolling()
+    }
+    AsyncFunction("serialOpen") { id: String, baud: Int, promise: Promise ->
+      UsbSerialHub.init(context)
+      UsbSerialHub.open(id, baud) { ok -> promise.resolve(ok) }
+    }
+    Function("serialWrite") { id: String, base64: String ->
+      UsbSerialHub.write(id, Base64.decode(base64, Base64.NO_WRAP))
+    }
+    Function("serialClose") { id: String -> UsbSerialHub.close(id) }
+
     Function("requestIgnoreBatteryOptimizations") {
       @SuppressLint("BatteryLife")
       val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
@@ -210,5 +239,17 @@ class NhGatewayNativeModule : Module(), UdpHub.Listener {
 
   override fun onTimeServed(seq: Int, turnaroundUs: Long) {
     sendEvent("onTimeServed", mapOf("seq" to seq, "turnaroundUs" to turnaroundUs.toDouble()))
+  }
+
+  override fun onSerialPorts(ports: List<Map<String, Any>>) {
+    sendEvent("onSerial", mapOf("type" to "ports", "ports" to ports))
+  }
+
+  override fun onSerialData(id: String, data: ByteArray) {
+    sendEvent("onSerial", mapOf("type" to "data", "id" to id, "data" to Base64.encodeToString(data, Base64.NO_WRAP)))
+  }
+
+  override fun onSerialClosed(id: String, reason: String) {
+    sendEvent("onSerial", mapOf("type" to "closed", "id" to id, "reason" to reason))
   }
 }

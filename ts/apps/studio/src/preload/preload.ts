@@ -105,6 +105,11 @@ const api: StudioApi = {
   deleteRecording: (recordingId) => invoke(CH.deleteRecording, recordingId),
   chooseDataFolder: () => invoke(CH.chooseDataFolder),
   openExternal: (url) => invoke(CH.openExternal, url),
+  setWiredForward: (on) => invoke(CH.wiredForward, on),
+  setWiredPauseCharge: (pause) => invoke(CH.wiredPauseCharge, pause),
+  disconnectWired: () => invoke(CH.wiredDisconnect),
+  reconnectWired: () => invoke(CH.wiredReconnect),
+  wiredLog: () => invoke(CH.wiredLog),
   call: (area, method, ...args) => invoke(AREA_CALL, area, method, args),
   onAreaEvent(area, event, listener) {
     const entry = { area, event, listener };

@@ -1,0 +1,371 @@
+// The one wired (USB) device of NH Studio / NH Pocket (PROTOCOL.md 9).
+//
+// Native reports the serial ports that may be NHOS boards; the first one to
+// appear is opened and a WiredLink runs on it. Only one at a time: another
+// board plugged in meanwhile is listed as waiting and taken once the first
+// is unplugged. The link's datagrams go into the same GatewayRuntime as the
+// UDP ones, from the pseudo address `usb:<port>`, so the device is an
+// ordinary device of this host (recording, settings page, relaying) whose
+// command session is pinned to the cable.
+import {
+  base64ToBytes,
+  bytesToBase64,
+  isStreamPacket,
+  normalizeDeviceUid,
+  wire,
+  WiredLink,
+  type Clock,
+  type GatewayConfigStore,
+  type GatewayRuntime,
+  type Logger,
+  type UsbRoutingSocket,
+  type WiredHello,
+  type WiredLinkSnapshot,
+} from '@nhgw/core';
+import type { WiredView } from './contract';
+import type { HostNative, SerialEvent, SerialPortInfo } from './nativeApi';
+import type { RawCaptures } from './rawCaptures';
+
+/** Config: uid -> relay this wired device to the server (default: the app's relay switch). */
+export const WIRED_FORWARD_KEY = 'wired_forward';
+/** Config: keep the board's charger off while wired (default true: charging disturbs the readings). */
+export const WIRED_PAUSE_CHARGE_KEY = 'wired_pause_charge';
+
+const LOG_LINES = 200;
+/** How long `streaming` stays true after the last sensor packet. */
+const STREAMING_HOLD_MS = 1500;
+
+export interface WiredManagerOptions {
+  native: HostNative;
+  clock: Clock;
+  logger: Logger;
+  configStore: GatewayConfigStore;
+  runtime: GatewayRuntime;
+  routing: UsbRoutingSocket;
+  captures: RawCaptures;
+  /** The app's relay switch (the default of each device's forward setting). */
+  relayOn: () => boolean;
+  /** Feeds a datagram to the runtime (with the host's clock bookkeeping). */
+  deliver: (data: Uint8Array, from: { ip: string; port: number }, rxEpochUs: number) => void;
+  changed: () => void;
+}
+
+type Active = {
+  port: SerialPortInfo;
+  link: WiredLink | null;
+  /** Bumped each attach: a stale open() resolving late is ignored. */
+  token: number;
+  error: string;
+  pinnedUid: string;
+};
+
+export class WiredManager {
+  private ports: SerialPortInfo[] = [];
+  private active: Active | null = null;
+  /** Ports the user disconnected: not reopened until they are unplugged. */
+  private readonly dismissed = new Set<string>();
+  private nextToken = 1;
+  private attachCount = 0;
+  private lastStreamAt: number | null = null;
+  private readonly logLines: string[] = [];
+  private logTail = '';
+
+  constructor(private readonly options: WiredManagerOptions) {}
+
+  /** Whether native can do serial at all. */
+  get supported(): boolean {
+    const n = this.options.native;
+    return typeof n.serialOpen === 'function' && typeof n.serialWrite === 'function' && typeof n.addSerialListener === 'function';
+  }
+
+  start(): void {
+    if (!this.supported) return;
+    try {
+      this.onPorts(this.options.native.serialPorts?.() ?? []);
+    } catch (error) {
+      this.options.logger.warn(`wired: ports: ${String(error)}`);
+    }
+  }
+
+  stop(): void {
+    this.detach(true);
+    this.ports = [];
+  }
+
+  onSerial(event: SerialEvent): void {
+    switch (event.type) {
+      case 'ports':
+        this.onPorts(event.ports);
+        return;
+      case 'data': {
+        const active = this.active;
+        if (!active || active.port.id !== event.id || !active.link) return;
+        let bytes: Uint8Array;
+        try {
+          bytes = base64ToBytes(event.data);
+        } catch {
+          return;
+        }
+        active.link.onBytes(bytes);
+        return;
+      }
+      case 'closed':
+        if (this.active?.port.id === event.id) {
+          this.options.logger.info(`wired: ${event.id} closed (${event.reason || 'unplugged'})`);
+          this.detach(false);
+          this.attachNext();
+        }
+        return;
+      default:
+        return;
+    }
+  }
+
+  tick(): void {
+    this.active?.link?.tick();
+  }
+
+  /** Whether the runtime may relay this device upstream (the per-device switch for the wired one). */
+  forwards(deviceUid: string): boolean {
+    const uid = this.wiredUid();
+    if (!uid || uid !== deviceUid) return true;
+    return this.forwardOf(uid);
+  }
+
+  wiredUid(): string {
+    return this.active?.link?.hello?.device_uid ?? '';
+  }
+
+  async setForward(on: boolean): Promise<void> {
+    const uid = this.wiredUid();
+    if (!uid) return;
+    const map = { ...this.forwardMap(), [uid]: on };
+    await this.options.configStore.save({ [WIRED_FORWARD_KEY]: map });
+    this.options.changed();
+  }
+
+  async setPauseCharge(pause: boolean): Promise<void> {
+    await this.options.configStore.save({ [WIRED_PAUSE_CHARGE_KEY]: pause });
+    this.active?.link?.setPauseCharge(pause);
+    this.options.changed();
+  }
+
+  /** Closes the link and leaves the port alone until it is plugged in again. */
+  disconnect(): void {
+    const active = this.active;
+    if (!active) return;
+    this.dismissed.add(active.port.id);
+    this.detach(true);
+    this.attachNext();
+    this.options.changed();
+  }
+
+  /** Opens a dismissed (or failed) port again. */
+  reconnect(): void {
+    this.dismissed.clear();
+    if (this.active && (this.active.error || !this.active.link)) this.detach(true);
+    this.attachNext();
+    this.options.changed();
+  }
+
+  /** The device's own console (plain-text log lines between frames), newest last. */
+  log(): string[] {
+    return [...this.logLines];
+  }
+
+  view(): WiredView {
+    const active = this.active;
+    const waiting = this.ports.filter((p) => p.id !== active?.port.id && !this.dismissed.has(p.id)).length;
+    if (!active) {
+      return { supported: this.supported, phase: 'none', attachCount: this.attachCount, waiting, port: null, device: null, forward: false, pauseCharge: this.pauseCharge(), chargePaused: false, streaming: false, noisy: false, error: '' };
+    }
+    const snap: WiredLinkSnapshot | null = active.link?.snapshot() ?? null;
+    const hello = snap?.hello ?? null;
+    const phase: WiredView['phase'] = active.error
+      ? 'error'
+      : snap === null || snap.phase === 'opening' || snap.phase === 'closed'
+        ? 'attaching'
+        : snap.phase === 'lost'
+          ? 'lost'
+          : 'ready';
+    const now = this.options.clock.monotonicMs();
+    return {
+      supported: this.supported,
+      phase,
+      attachCount: this.attachCount,
+      waiting,
+      port: { id: active.port.id, name: active.port.name },
+      device: hello ? deviceOf(hello) : null,
+      forward: hello ? this.forwardOf(hello.device_uid) : this.options.relayOn(),
+      pauseCharge: this.pauseCharge(),
+      chargePaused: snap?.chargePaused ?? false,
+      streaming: this.lastStreamAt !== null && now - this.lastStreamAt < STREAMING_HOLD_MS,
+      noisy: hello ? !hello.link_caps.usb_clean : false,
+      error: active.error,
+    };
+  }
+
+  // -- internals ----------------------------------------------------------
+
+  private onPorts(ports: SerialPortInfo[]): void {
+    this.ports = ports;
+    const ids = new Set(ports.map((p) => p.id));
+    for (const id of [...this.dismissed]) if (!ids.has(id)) this.dismissed.delete(id);
+    if (this.active && !ids.has(this.active.port.id)) {
+      this.options.logger.info(`wired: ${this.active.port.name} unplugged`);
+      this.detach(false);
+    }
+    this.attachNext();
+    this.options.changed();
+  }
+
+  private attachNext(): void {
+    if (this.active || !this.supported) return;
+    const port = this.ports.find((p) => !this.dismissed.has(p.id));
+    if (port) this.attach(port);
+  }
+
+  private attach(port: SerialPortInfo): void {
+    const native = this.options.native;
+    const token = this.nextToken++;
+    const active: Active = { port, link: null, token, error: '', pinnedUid: '' };
+    this.active = active;
+    this.attachCount++;
+    this.lastStreamAt = null;
+    this.logLines.length = 0;
+    this.logTail = '';
+    this.options.changed();
+    void (async () => {
+      let opened = false;
+      try {
+        opened = await native.serialOpen!(port.id, wire.USB_UART_BAUD);
+      } catch (error) {
+        active.error = String(error instanceof Error ? error.message : error);
+      }
+      if (this.active !== active || this.active.token !== token) {
+        if (opened) safeClose(native, port.id);
+        return;
+      }
+      if (!opened) {
+        active.error ||= 'open_failed';
+        this.options.logger.warn(`wired: could not open ${port.name}: ${active.error}`);
+        this.options.changed();
+        return;
+      }
+      const link: WiredLink = new WiredLink({
+        portId: port.id,
+        clock: this.options.clock,
+        pauseCharge: this.pauseCharge(),
+        write: (data) => native.serialWrite!(port.id, bytesToBase64(data)),
+        onDatagram: (data, from, rx) => {
+          const uid = link.hello?.device_uid;
+          if (uid && isStreamPacket(data)) {
+            this.lastStreamAt = this.options.clock.monotonicMs();
+            if (this.options.captures.has(uid)) this.options.captures.stream(uid, data);
+          }
+          this.options.deliver(data, from, rx);
+        },
+        onHello: (hello) => this.onHello(active, link, hello),
+        onPhase: () => this.options.changed(),
+        onLog: (text) => this.appendLog(text),
+      });
+      active.link = link;
+      this.options.routing.setLink(link);
+      this.options.logger.info(`wired: opened ${port.name}`);
+      link.open();
+      this.options.changed();
+    })();
+  }
+
+  private onHello(active: Active, link: WiredLink, hello: WiredHello): void {
+    if (this.active !== active) return;
+    const uid = hello.device_uid;
+    const { configStore, runtime, logger } = this.options;
+    if (active.pinnedUid && active.pinnedUid !== uid) runtime.udpCommands.unpinSession(active.pinnedUid);
+    active.pinnedUid = uid;
+    runtime.udpCommands.pinSession(uid, link.address);
+    // Plugged in here = this host's device, like an adopt.
+    if (!configStore.isManaged(uid) || configStore.isReleased(uid) || configStore.isYielded(uid)) {
+      configStore.manage(uid).catch((error: unknown) => logger.warn(`wired: manage ${uid}: ${String(error)}`));
+    }
+    logger.info(`wired: ${hello.device_name} (${hello.hardware_model} ${hello.firmware_version}) on ${active.port.name}`);
+    this.options.changed();
+  }
+
+  private detach(closeLink: boolean): void {
+    const active = this.active;
+    if (!active) return;
+    this.active = null;
+    this.lastStreamAt = null;
+    if (active.pinnedUid) this.options.runtime.udpCommands.unpinSession(active.pinnedUid);
+    this.options.routing.setLink(null);
+    if (active.link) {
+      if (closeLink) active.link.close();
+      else {
+        // The cable is gone: nothing to tell the device.
+        try {
+          active.link.close();
+        } catch {
+          // ignore
+        }
+      }
+    }
+    safeClose(this.options.native, active.port.id);
+    this.options.changed();
+  }
+
+  private appendLog(text: string): void {
+    const parts = (this.logTail + text).split(/\r?\n/);
+    this.logTail = parts.pop() ?? '';
+    if (this.logTail.length > 512) {
+      parts.push(this.logTail);
+      this.logTail = '';
+    }
+    for (const line of parts) {
+      if (!line) continue;
+      this.logLines.push(line);
+      if (this.logLines.length > LOG_LINES) this.logLines.shift();
+    }
+  }
+
+  private forwardMap(): Record<string, boolean> {
+    const raw = this.options.configStore.snapshot()[WIRED_FORWARD_KEY];
+    const out: Record<string, boolean> = {};
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+      for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+        const uid = normalizeDeviceUid(key);
+        if (uid && typeof value === 'boolean') out[uid] = value;
+      }
+    }
+    return out;
+  }
+
+  private forwardOf(uid: string): boolean {
+    if (!this.options.relayOn()) return false;
+    return this.forwardMap()[uid] ?? true;
+  }
+
+  private pauseCharge(): boolean {
+    return this.options.configStore.snapshot()[WIRED_PAUSE_CHARGE_KEY] !== false;
+  }
+}
+
+function deviceOf(hello: WiredHello): NonNullable<WiredView['device']> {
+  return {
+    uid: hello.device_uid,
+    name: hello.device_name,
+    model: hello.hardware_model,
+    firmware: hello.firmware_version,
+    bootTransport: hello.transport,
+    nativeUsb: hello.native_usb,
+    maxRateBps: hello.max_rate_bps,
+  };
+}
+
+function safeClose(native: HostNative, id: string): void {
+  try {
+    native.serialClose?.(id);
+  } catch {
+    // already closed
+  }
+}

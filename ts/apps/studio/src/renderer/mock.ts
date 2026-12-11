@@ -355,6 +355,7 @@ export class MockStudioApi implements StudioApi {
       nearby: this.nearby.map((n) => ({ ...n })),
       recordings: this.recordings.map((r) => ({ ...r })),
       deviceDetails,
+      wired: { ...this.wired },
       version: MOCK_VERSION,
     };
   }
@@ -913,6 +914,66 @@ export class MockStudioApi implements StudioApi {
 
   async openExternal(url: string): Promise<void> {
     if (typeof window !== 'undefined') window.open(url, '_blank', 'noopener');
+  }
+
+  // -- wired (USB) device: nothing plugged in until plugWired() (dev console: nhMock.plugWired()) --
+
+  private wired: StudioSnapshot['wired'] = {
+    supported: true,
+    phase: 'none',
+    attachCount: 0,
+    waiting: 0,
+    port: null,
+    device: null,
+    forward: true,
+    pauseCharge: true,
+    chargePaused: false,
+    streaming: false,
+    noisy: true,
+    error: '',
+  };
+
+  plugWired(): void {
+    const first = this.devices[0];
+    this.wired = {
+      ...this.wired,
+      phase: 'ready',
+      attachCount: this.wired.attachCount + 1,
+      port: { id: '/dev/cu.usbmodem1101', name: '/dev/cu.usbmodem1101' },
+      device: first
+        ? { uid: first.uid, name: first.ownName, model: first.hardwareModel, firmware: first.firmwareVersion, bootTransport: 'wifi_udp', nativeUsb: true, maxRateBps: 1_000_000 }
+        : null,
+      chargePaused: this.wired.pauseCharge,
+      streaming: true,
+    };
+    this.emit();
+  }
+
+  unplugWired(): void {
+    this.wired = { ...this.wired, phase: 'none', port: null, device: null, streaming: false };
+    this.emit();
+  }
+
+  async setWiredForward(on: boolean): Promise<void> {
+    this.wired = { ...this.wired, forward: on };
+    this.emit();
+  }
+
+  async setWiredPauseCharge(pause: boolean): Promise<void> {
+    this.wired = { ...this.wired, pauseCharge: pause, chargePaused: this.wired.device ? pause : false };
+    this.emit();
+  }
+
+  async disconnectWired(): Promise<void> {
+    this.unplugWired();
+  }
+
+  async reconnectWired(): Promise<void> {
+    this.plugWired();
+  }
+
+  async wiredLog(): Promise<string[]> {
+    return ['[boot] NHOS v2.10.0', '[wifi] connected', '[usb] link open'];
   }
 
   private areaHandlers: Partial<Record<AreaName, AreaMockHandlers>> = {};

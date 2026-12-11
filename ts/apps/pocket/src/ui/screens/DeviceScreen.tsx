@@ -54,6 +54,8 @@ import { useTheme } from '../theme';
 import { ChoiceSegment } from '../components/ChoiceSegment';
 import { MagnetometerCard } from '../components/MagnetometerCard';
 import { DevModeCard } from '../components/DevModeCard';
+import { WiredSetupCard } from '../components/WiredSetupCard';
+import { isWiredDevice, useWired, useWiredT } from '../wired';
 
 type CommandKey = QuickCommand['kind'] | 'release' | 'recording';
 
@@ -99,10 +101,18 @@ const HERO_PLACEHOLDER = 260;
 export function useRecordingToggle(uid: string | undefined) {
   const store = useStore();
   const toast = useToast();
+  const confirm = useConfirm();
+  const wired = useWired();
+  const wt = useWiredT();
   const { t, locale } = useI18n();
   const [busy, setBusy] = useState(false);
   const toggle = async (on: boolean) => {
     if (!uid) return;
+    // On the cable the readings are disturbed: ask before recording.
+    if (on && isWiredDevice(wired, uid) && wired.noisy) {
+      const name = store.devices().find((d) => d.uid === uid)?.displayName ?? uid;
+      if (!(await confirm({ title: wt('recordTitle'), message: wt('recordMessage', { device: name }), confirmLabel: wt('recordAnyway') }))) return;
+    }
     setBusy(true);
     try {
       const outcome = await store.setRecording(uid, on);
@@ -265,6 +275,8 @@ export function DeviceScreen({ uid }: { uid: string }) {
           {t('deviceOfflineNotice')}
         </Notice>
       ) : null}
+
+      <WiredSetupCard uid={uid} />
 
       <Card padded={false}>
         <ListRow

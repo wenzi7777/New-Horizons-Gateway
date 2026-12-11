@@ -16,6 +16,7 @@ import type {
   QuickCommand,
   RecordingSummary,
   RecordingTimeline,
+  WiredView,
 } from '@nhgw/host';
 
 import type { AreaName } from './areas';
@@ -56,6 +57,8 @@ export interface StudioSnapshot {
   recordings: RecordingSummary[];
   /** The full device record and last status as the engine keeps them (plain JSON), for the settings pages. */
   deviceDetails: Record<string, DeviceDetail>;
+  /** The one wired (USB) device. */
+  wired: WiredView;
   version: string;
 }
 
@@ -90,6 +93,16 @@ export interface StudioApi {
   /** Folder picker for the data folder; resolves with the new path or null. */
   chooseDataFolder(): Promise<string | null>;
   openExternal(url: string): Promise<void>;
+
+  /** The wired (USB) device: relay it to the server or not. */
+  setWiredForward(on: boolean): Promise<void>;
+  /** Keep the wired board's charger off (its readings are cleaner). */
+  setWiredPauseCharge(pause: boolean): Promise<void>;
+  /** Lets the wired board go back to its own transport; it is left alone until plugged in again. */
+  disconnectWired(): Promise<void>;
+  reconnectWired(): Promise<void>;
+  /** The wired device's own console lines. */
+  wiredLog(): Promise<string[]>;
 
   /**
    * A feature area's method (see ./areas.ts). Areas wrap this in a typed

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The boards NH Pocket opens when plugged in (UsbSerialHub.kt): the
+     ESP32-S3's own USB (v1.5.F / v2.0.F), and the USB-UART chips of the
+     older boards. Vendor IDs in decimal. -->
+<resources>
+  <usb-device vendor-id="12346" />
+  <usb-device vendor-id="6790" />
+  <usb-device vendor-id="4292" />
+</resources>

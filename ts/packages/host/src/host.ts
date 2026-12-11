@@ -21,6 +21,7 @@ import {
   normalizeListUid,
   type RawConfig,
   TICK_INTERVAL_MS,
+  UsbRoutingSocket,
   type WsConnector,
 } from '@nhgw/core';
 import { CommandError, DeviceService, type DeviceEvent, recordingKnowledgeEvent, type StringMap } from '@nhgw/engine';
@@ -37,6 +38,7 @@ import type {
   HostStore,
   LiveFrame,
   StreamAppEvent,
+  WiredView,
   NearbyDeviceView,
   QuickCommand,
   RecordingSummary,
@@ -54,6 +56,7 @@ import { RecordingCatalog, recordingDirectory, recordingIdOf } from './recording
 import { recoverCaptures } from './recovery';
 import { relayToken } from './sync/config';
 import { LatestThrottle } from './throttle';
+import { WiredManager } from './wired';
 import {
   configPatchFromSettings,
   deviceView,
@@ -86,6 +89,8 @@ export const COMMAND_RESULT_TIMEOUT_MS = 20_000;
 export function commandTimeoutMs(payload: Record<string, unknown>): number {
   const command = str(payload.command);
   if (command === 'rfb_measure') return 30_000;
+  // The device tries the network (up to 8 s) before it answers.
+  if (command === 'set_wifi') return 15_000;
   if (command === 'vref_sweep') {
     const start = Number(payload.start_mv ?? 100);
     const stop = Number(payload.stop_mv ?? 800);
@@ -210,6 +215,7 @@ type Running = {
   startedAtMono: number;
   timer: ReturnType<typeof setInterval>;
   subscriptions: (NativeSubscription | (() => void))[];
+  wired: WiredManager;
 };
 
 export class AppHost implements HostStore {
@@ -240,7 +246,8 @@ export class AppHost implements HostStore {
     settings: HostSettings;
     devices: DeviceView[];
     nearby: NearbyDeviceView[];
-    json: { status: string; settings: string; devices: string; nearby: string };
+    wired: WiredView;
+    json: { status: string; settings: string; devices: string; nearby: string; wired: string };
   } | null = null;
   private notifyTimer: ReturnType<typeof setTimeout> | null = null;
   private lastSlowRefresh = Number.NEGATIVE_INFINITY;
@@ -307,12 +314,14 @@ export class AppHost implements HostStore {
       settings: this.buildSettings(),
       devices: this.buildDevices(),
       nearby: this.buildNearby(),
+      wired: this.buildWired(),
     };
     const json = {
       status: JSON.stringify(next.status),
       settings: JSON.stringify(next.settings),
       devices: JSON.stringify(next.devices),
       nearby: JSON.stringify(next.nearby),
+      wired: JSON.stringify(next.wired),
     };
     const old = this.cache;
     this.cache = {
@@ -320,6 +329,7 @@ export class AppHost implements HostStore {
       settings: old && old.json.settings === json.settings ? old.settings : next.settings,
       devices: old && old.json.devices === json.devices ? old.devices : next.devices,
       nearby: old && old.json.nearby === json.nearby ? old.nearby : next.nearby,
+      wired: old && old.json.wired === json.wired ? old.wired : next.wired,
       json,
     };
     return this.cache;
@@ -620,10 +630,12 @@ export class AppHost implements HostStore {
     const relayOn = () => configStore.snapshot()[APP_KEYS.relayEnabled] !== false;
     let currentUpstream: RelayUpstream | null = null;
 
+    // `usb:` destinations (the wired device) go down the cable, the rest over UDP.
+    const routing = new UsbRoutingSocket(new NativeUdpSocket(native, STREAM_PORT));
     const runtime = new GatewayRuntime({
       configStore,
       clock,
-      streamSocket: new NativeUdpSocket(native, STREAM_PORT),
+      streamSocket: routing,
       findmeSocket: new NativeUdpSocket(native, DISCOVERY_PORT),
       createUpstream: (params, callbacks) => {
         currentUpstream = new RelayUpstream(
@@ -681,6 +693,19 @@ export class AppHost implements HostStore {
       onRecordingKnowledge: (uid, event) => this.captures.event(uid, event),
       onDevicePacket: (uid) => this.noteLiveDirectory(service, uid),
     });
+    const wired = new WiredManager({
+      native,
+      clock,
+      logger: this.logger,
+      configStore,
+      runtime,
+      routing,
+      captures: this.captures,
+      relayOn,
+      deliver: (bytes, from, rxEpochUs) => this.clock.withWallUs(rxEpochUs, () => runtime.onUdpPacket(bytes, from, rxEpochUs)),
+      changed: () => this.changed(),
+    });
+    runtime.setForwardPolicy((uid) => wired.forwards(uid));
     const subscriptions: Running['subscriptions'] = [];
     try {
       await service.load();
@@ -690,11 +715,14 @@ export class AppHost implements HostStore {
         native.addListener('onDatagram', (event) => this.onDatagram(runtime, event)),
         service.on((event) => this.onServiceEvent(event)),
       );
+      if (wired.supported && native.addSerialListener) subscriptions.push(native.addSerialListener((event) => wired.onSerial(event)));
       await runtime.start();
+      wired.start();
     } catch (error) {
       // Nothing of this attempt may outlive it: a second start would otherwise
       // open a second upstream link under the same relay id.
       this.removeSubscriptions(subscriptions);
+      wired.stop();
       try {
         await runtime.stop();
       } catch {
@@ -732,6 +760,7 @@ export class AppHost implements HostStore {
       startedAtMono: clock.monotonicMs(),
       timer,
       subscriptions,
+      wired,
     };
     this.findmeRequests = 0;
     this.slowRefresh(true);
@@ -850,6 +879,7 @@ export class AppHost implements HostStore {
     const run = this.run_;
     if (run === null) return;
     run.upstream()?.service();
+    run.wired.tick();
     await run.runtime.tick();
     run.service.tick();
     this.captures.flushAll();
@@ -902,6 +932,8 @@ export class AppHost implements HostStore {
     this.run_ = null;
     clearInterval(run.timer);
     this.removeSubscriptions(run.subscriptions);
+    // Tells the device to go back to its own transport.
+    run.wired.stop();
     for (const uid of this.captures.uids()) this.captures.event(uid, { type: 'shutdown' });
     // Recordings end as "server_stopped" (recording_update finishes their captures).
     run.service.stop();
@@ -951,6 +983,52 @@ export class AppHost implements HostStore {
       run.upstream()?.applyRelay();
     }
     this.changed();
+  }
+
+  // -- wired (USB) device ----------------------------------------------------
+
+  wired(): WiredView {
+    return this.views().wired;
+  }
+
+  async setWiredForward(on: boolean): Promise<void> {
+    await this.run_?.wired.setForward(on);
+  }
+
+  async setWiredPauseCharge(pause: boolean): Promise<void> {
+    await this.run_?.wired.setPauseCharge(pause);
+  }
+
+  disconnectWired(): void {
+    this.run_?.wired.disconnect();
+  }
+
+  reconnectWired(): void {
+    this.run_?.wired.reconnect();
+  }
+
+  wiredLog(): string[] {
+    return this.run_?.wired.log() ?? [];
+  }
+
+  private buildWired(): WiredView {
+    const run = this.run_;
+    if (run) return run.wired.view();
+    const n = this.native;
+    return {
+      supported: typeof n.serialOpen === 'function',
+      phase: 'none',
+      attachCount: 0,
+      waiting: 0,
+      port: null,
+      device: null,
+      forward: false,
+      pauseCharge: true,
+      chargePaused: false,
+      streaming: false,
+      noisy: false,
+      error: '',
+    };
   }
 
   requestIgnoreBatteryOptimizations(): void {

@@ -11,3 +11,4 @@ export * from './contracts';
 export * from './runtime';
 export * from './upstream';
 export * from './update';
+export * from './wired';

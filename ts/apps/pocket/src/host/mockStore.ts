@@ -20,6 +20,7 @@ import type {
   RecordingSummary,
   RecordingTimeline,
 } from './contract';
+import type { DeviceDetail, WiredView } from '@nhgw/host';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -239,6 +240,8 @@ export class MockPocketStore implements PocketStore {
     this.setStatus({ serviceRunning: true, isolationSuspected: this.isolationMs > 0 });
     this.connect();
     this.tick = setInterval(() => this.onTick(), 1000);
+    // Shows the plug-in card and the dock without a board.
+    this.wiredTimer = setTimeout(() => this.plugWired(), 3000);
   }
 
   async stop(): Promise<void> {
@@ -634,6 +637,98 @@ export class MockPocketStore implements PocketStore {
 
   requestIgnoreBatteryOptimizations(): void {
     setTimeout(() => this.setStatus({ batteryOptimizationIgnored: true }), 800);
+  }
+
+  async sendCommand(_uid: string, payload: Record<string, unknown>): Promise<CommandOutcome> {
+    await sleep(300);
+    if (payload.command === 'wifi_scan') {
+      return {
+        ok: true,
+        message: 'wifi_scan',
+        data: {
+          scanning: false,
+          networks: [
+            { ssid: 'LabNet-2G', rssi: -48, open: false },
+            { ssid: 'eduroam', rssi: -61, open: false },
+            { ssid: 'Guest', rssi: -77, open: true },
+          ],
+        },
+      };
+    }
+    if (payload.command === 'set_wifi') {
+      await sleep(1500);
+      return { ok: true, message: 'wifi_updated', data: { connected: true, setup_active: false, suspended: false, rssi: -50, ip: '192.168.10.52' } };
+    }
+    return { ok: true, message: 'ok', data: null };
+  }
+
+  deviceDetails(): Record<string, DeviceDetail> {
+    return {};
+  }
+
+  // -- wired (USB) device: the first device, plugged in 3 s after start ----------
+
+  private wiredValue: WiredView = {
+    supported: true,
+    phase: 'none',
+    attachCount: 0,
+    waiting: 0,
+    port: null,
+    device: null,
+    forward: true,
+    pauseCharge: true,
+    chargePaused: false,
+    streaming: false,
+    noisy: true,
+    error: '',
+  };
+  private wiredTimer: ReturnType<typeof setTimeout> | null = null;
+
+  wired(): WiredView {
+    return this.wiredValue;
+  }
+
+  plugWired(): void {
+    const first = this.deviceList[0];
+    if (!first) return;
+    this.wiredValue = {
+      ...this.wiredValue,
+      phase: 'attaching',
+      attachCount: this.wiredValue.attachCount + 1,
+      port: { id: '/dev/bus/usb/001/002', name: 'Espressif USB JTAG/serial debug unit' },
+      device: null,
+    };
+    this.emit();
+    this.wiredTimer = setTimeout(() => {
+      this.wiredValue = {
+        ...this.wiredValue,
+        phase: 'ready',
+        device: { uid: first.uid, name: first.displayName, model: first.hardwareModel, firmware: first.firmwareVersion, bootTransport: 'wifi_udp', nativeUsb: true, maxRateBps: 1_000_000 },
+        chargePaused: this.wiredValue.pauseCharge,
+        streaming: true,
+      };
+      this.emit();
+    }, 600);
+  }
+
+  async setWiredForward(on: boolean): Promise<void> {
+    this.wiredValue = { ...this.wiredValue, forward: on };
+    this.emit();
+  }
+
+  async setWiredPauseCharge(pause: boolean): Promise<void> {
+    this.wiredValue = { ...this.wiredValue, pauseCharge: pause, chargePaused: this.wiredValue.device ? pause : false };
+    this.emit();
+  }
+
+  disconnectWired(): void {
+    if (this.wiredTimer) clearTimeout(this.wiredTimer);
+    this.wiredValue = { ...this.wiredValue, phase: 'none', port: null, device: null, streaming: false };
+    this.emit();
+  }
+
+  reconnectWired(): void {
+    this.plugWired();
   }
 }
 

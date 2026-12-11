@@ -11,7 +11,10 @@ export type ApiSource = 'electron' | 'mock';
 export function resolveApi(win: { nhStudio?: StudioApi } | undefined): { api: StudioApi; source: ApiSource } {
   const bridge = win?.nhStudio;
   if (bridge && typeof bridge.snapshot === 'function') return { api: bridge, source: 'electron' };
-  return { api: createMockApi(), source: 'mock' };
+  const mock = createMockApi();
+  // Browser preview: nhMock.plugWired() / nhMock.unplugWired() in the console.
+  if (win) (win as { nhMock?: unknown }).nhMock = mock;
+  return { api: mock, source: 'mock' };
 }
 
 let cached: { api: StudioApi; source: ApiSource } | null = null;

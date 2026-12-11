@@ -1,6 +1,6 @@
 import { NativeModule, requireOptionalNativeModule } from 'expo';
 
-import type { NativeFileInfo, NativeStats, NetworkInterfaceInfo, NhGatewayNativeEvents, RawCaptureStats } from './NhGatewayNative.types';
+import type { NativeFileInfo, NativeStats, NetworkInterfaceInfo, NhGatewayNativeEvents, RawCaptureStats, SerialPortInfo } from './NhGatewayNative.types';
 
 declare class NhGatewayNativeModule extends NativeModule<NhGatewayNativeEvents> {
   startService(): boolean;
@@ -66,6 +66,15 @@ declare class NhGatewayNativeModule extends NativeModule<NhGatewayNativeEvents> 
   rawFlushAll(): void;
   rawStop(handle: number): void;
   rawStats(handle: number): RawCaptureStats | null;
+
+  // USB serial (wired boards, UsbSerialHub.kt). Absent in builds before it.
+  serialPorts?(): SerialPortInfo[];
+  /** Polls for boards (onSerial "ports") while on. */
+  serialWatch?(on: boolean): void;
+  /** Asks Android for permission if needed; false when refused or failed. */
+  serialOpen?(id: string, baud: number): Promise<boolean>;
+  serialWrite?(id: string, base64: string): void;
+  serialClose?(id: string): void;
 }
 
 export type NhGatewayNativeApi = NhGatewayNativeModule;

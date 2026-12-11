@@ -30,7 +30,15 @@ export type NhGatewayNativeEvents = {
   onTimeServed: (event: TimeServedEvent) => void;
   /** In-app update download progress (bytes). */
   onUpdateProgress: (event: { received: number; total: number }) => void;
+  /** USB serial (wired boards): the board list, bytes read, a port closing on its own. */
+  onSerial: (event: SerialEvent) => void;
 };
+
+export type SerialPortInfo = { id: string; name: string; vendorId: number; productId: number };
+export type SerialEvent =
+  | { type: 'ports'; ports: SerialPortInfo[] }
+  | { type: 'data'; id: string; data: string }
+  | { type: 'closed'; id: string; reason: string };
 
 /** A file or folder under the app's files root (stat / listDir). */
 export type NativeFileInfo = {

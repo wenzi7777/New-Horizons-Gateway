@@ -74,6 +74,17 @@ export class RawCaptures {
     }
   }
 
+  /** A sensor packet the host received itself (a wired device; native captures UDP ones). */
+  stream(uid: string, packet: Uint8Array): void {
+    const capture = this.captures.get(uid.toUpperCase());
+    if (capture === undefined) return;
+    try {
+      this.native.rawAppend(capture.handle, RAW_SOURCE.stream, packet);
+    } catch (error) {
+      this.logger.warn(`nhraw ${capture.uid}: ${errorText(error)}`);
+    }
+  }
+
   /** A control datagram from the device (app_events replies, joined on conversion). */
   control(uid: string, datagram: Uint8Array): void {
     const capture = this.captures.get(uid.toUpperCase());

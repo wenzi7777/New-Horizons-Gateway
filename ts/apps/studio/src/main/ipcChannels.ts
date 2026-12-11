@@ -27,6 +27,11 @@ export const CH = {
   deleteRecording: 'nh-studio:delete-recording',
   chooseDataFolder: 'nh-studio:choose-data-folder',
   openExternal: 'nh-studio:open-external',
+  wiredForward: 'nh-studio:wired-forward',
+  wiredPauseCharge: 'nh-studio:wired-pause-charge',
+  wiredDisconnect: 'nh-studio:wired-disconnect',
+  wiredReconnect: 'nh-studio:wired-reconnect',
+  wiredLog: 'nh-studio:wired-log',
   // pushes (main -> renderer)
   snapshotPush: 'nh-studio:snapshot-push',
   liveFrame: 'nh-studio:live-frame',

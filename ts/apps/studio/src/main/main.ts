@@ -395,6 +395,7 @@ function main(): void {
       logger,
       // The host's default is React Native's WebSocket (url, protocols, {headers}); Node's takes {headers} second.
       connector: new NodeWsConnector({ logger }),
+      serial: true,
     });
     registerStudioIpc(ipcMain, controller, desktopPorts(), { isTrustedSender, logger, labels: () => syncArea.client() });
     ipcMain.handle(WINDOW_CH.control, (event, action: unknown) => {

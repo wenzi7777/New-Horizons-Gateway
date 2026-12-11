@@ -50,6 +50,11 @@ export interface StudioBackend {
     setRecording(uid: string, on: boolean): Promise<CommandOutcome>;
     timeline(recordingId: string): Promise<import('@nhgw/host').RecordingTimeline>;
     deleteRecording(recordingId: string): Promise<void>;
+    setWiredForward(on: boolean): Promise<void>;
+    setWiredPauseCharge(pause: boolean): Promise<void>;
+    disconnectWired(): void;
+    reconnectWired(): void;
+    wiredLog(): string[];
   };
 }
 
@@ -304,6 +309,17 @@ export function registerStudioIpc(ipc: IpcMainLike, backend: StudioBackend, desk
       return folder;
     },
     [CH.openExternal]: (_event, url) => desktop.openExternal(externalUrl(url)),
+    [CH.wiredForward]: (_event, on) => {
+      if (typeof on !== 'boolean') throw new Error('invalid_switch');
+      return backend.host.setWiredForward(on);
+    },
+    [CH.wiredPauseCharge]: (_event, pause) => {
+      if (typeof pause !== 'boolean') throw new Error('invalid_switch');
+      return backend.host.setWiredPauseCharge(pause);
+    },
+    [CH.wiredDisconnect]: () => backend.host.disconnectWired(),
+    [CH.wiredReconnect]: () => backend.host.reconnectWired(),
+    [CH.wiredLog]: () => backend.host.wiredLog(),
   };
 
   for (const [channel, handler] of Object.entries(handlers)) {

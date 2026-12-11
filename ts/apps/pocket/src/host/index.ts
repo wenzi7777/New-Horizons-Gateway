@@ -2,7 +2,7 @@
 // and expo-sharing. Screens import this (or src/host/mockStore.ts).
 import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
-import { AppHost, type HostFiles, type HostNative } from '@nhgw/host';
+import { AppHost, type HostFiles, type HostNative, type SerialEvent } from '@nhgw/host';
 
 import NhGatewayNative from '../../modules/nh-gateway-native/src/NhGatewayNativeModule';
 import type { PocketStore } from './contract';
@@ -26,13 +26,41 @@ export function createPocketStore(): PocketStore | null {
   if (instance !== null) return instance;
   if (NhGatewayNative === null) return null;
   instance = new AppHost({
-    native: NhGatewayNative as unknown as HostNative,
+    native: withSerial(NhGatewayNative),
     clientType: 'pocket',
     platform: 'android',
     version: POCKET_VERSION,
     share: (fileUri, options) => Sharing.shareAsync(fileUri, options),
   });
   return instance;
+}
+
+/**
+ * The module as the host's HostNative, plus addSerialListener (the module has
+ * the onSerial event; the host wants a listener method that also starts and
+ * stops the board polling). Builds without serial stay without it.
+ */
+function withSerial(module: NonNullable<typeof NhGatewayNative>): HostNative {
+  const native = module as unknown as HostNative;
+  if (typeof module.serialOpen !== 'function' || typeof module.serialWatch !== 'function') return native;
+  let listeners = 0;
+  const addSerialListener = (listener: (event: SerialEvent) => void) => {
+    const sub = module.addListener('onSerial', listener);
+    if (listeners++ === 0) module.serialWatch!(true);
+    return {
+      remove: () => {
+        sub.remove();
+        if (--listeners === 0) module.serialWatch!(false);
+      },
+    };
+  };
+  return new Proxy(native, {
+    get(target, prop, receiver) {
+      if (prop === 'addSerialListener') return addSerialListener;
+      const value: unknown = Reflect.get(target, prop, receiver);
+      return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(target) : value;
+    },
+  });
 }
 
 /** Server sync on the real host (null without the native module: the mock is used). */

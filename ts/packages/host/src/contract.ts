@@ -289,6 +289,46 @@ export interface ExportedZip {
   name: string;
 }
 
+/**
+ * The one wired (USB) device (PROTOCOL.md 9). `attachCount` grows with every
+ * cable plugged in: the UI plays its insert animation when it changes.
+ */
+export interface WiredView {
+  /** Whether this platform can do USB serial at all. */
+  supported: boolean;
+  /**
+   * none: nothing plugged in; attaching: port opening / waiting for the
+   * device's hello; ready; lost: no answer for 3 s (cable loose, device
+   * busy); error: the port could not be opened (`error`).
+   */
+  phase: 'none' | 'attaching' | 'ready' | 'lost' | 'error';
+  attachCount: number;
+  /** Other boards plugged in, waiting: one wired device at a time. */
+  waiting: number;
+  port: { id: string; name: string } | null;
+  device: {
+    uid: string;
+    name: string;
+    model: string;
+    firmware: string;
+    /** What the device uses when unplugged: wifi_udp or espnow. */
+    bootTransport: string;
+    nativeUsb: boolean;
+    maxRateBps: number;
+  } | null;
+  /** Relay this device's data to the server. */
+  forward: boolean;
+  /** Keep the board's charger off while wired (the host's setting). */
+  pauseCharge: boolean;
+  /** What the device reports. */
+  chargePaused: boolean;
+  /** Sensor packets arriving over the cable now. */
+  streaming: boolean;
+  /** Readings are disturbed while on USB (the board says so): suggest wireless. */
+  noisy: boolean;
+  error: string;
+}
+
 export interface HostStore {
   /** Any change to status, settings, devices, nearby or recordings (coalesced, at most every 250 ms). */
   subscribe(listener: () => void): () => void;
@@ -341,4 +381,15 @@ export interface HostStore {
   deleteRecording(recordingId: string): Promise<void>;
 
   requestIgnoreBatteryOptimizations(): void;
+
+  /** The wired (USB) device; changes are notified like status(). */
+  wired(): WiredView;
+  setWiredForward(on: boolean): Promise<void>;
+  setWiredPauseCharge(pause: boolean): Promise<void>;
+  /** Closes the link; the board is left alone until it is plugged in again. */
+  disconnectWired(): void;
+  /** Tries the port(s) again after disconnectWired() or an error. */
+  reconnectWired(): void;
+  /** The wired device's own console lines (plain-text log between frames), newest last. */
+  wiredLog(): string[];
 }

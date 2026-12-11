@@ -52,4 +52,11 @@ export type PocketStore = Pick<
   | 'exportRecording'
   | 'deleteRecording'
   | 'requestIgnoreBatteryOptimizations'
+  | 'sendCommand'
+  | 'deviceDetails'
+  | 'wired'
+  | 'setWiredForward'
+  | 'setWiredPauseCharge'
+  | 'disconnectWired'
+  | 'reconnectWired'
 >;

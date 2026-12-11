@@ -1,8 +1,9 @@
-import { Tabs } from 'expo-router/js-tabs';
+import { BottomTabBar, Tabs } from 'expo-router/js-tabs';
 import { Film, Settings, Smartphone } from 'lucide-react-native';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { nativeChromeColor } from '@nhgw/ui-tokens';
 
+import { WiredDock } from '../../ui/components/WiredDock';
 import { useI18n } from '../../ui/i18n';
 import { useTheme } from '../../ui/theme';
 
@@ -11,6 +12,13 @@ export default function TabLayout() {
   const { t } = useI18n();
   return (
     <Tabs
+      // The wired (USB) device docks right above the tab bar, on every tab.
+      tabBar={(props) => (
+        <View>
+          <WiredDock />
+          <BottomTabBar {...props} />
+        </View>
+      )}
       screenOptions={{
         freezeOnBlur: true,
         headerShown: false,

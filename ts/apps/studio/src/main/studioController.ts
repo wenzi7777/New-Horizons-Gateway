@@ -40,6 +40,8 @@ export interface StudioControllerOptions {
   connector?: WsConnector;
   /** Tests: ephemeral ports, a fake clock. */
   native?: Partial<Pick<NodeNativeOptions, 'ports' | 'host' | 'clock' | 'bindRetryMs'>>;
+  /** USB serial for wired devices (the app; tests leave it off). */
+  serial?: boolean;
   tickIntervalMs?: number;
 }
 
@@ -86,6 +88,7 @@ export class StudioController {
       logger: this.options.logger,
       // Sockets bind asynchronously (and retry after a conflict): the host's status must follow.
       onStateChange: () => host?.invalidate(),
+      serial: this.options.serial === true,
       ...this.options.native,
     });
     host = new AppHost({
@@ -140,6 +143,7 @@ export class StudioController {
     await this.switching.catch(() => undefined);
     await this.host_.stop();
     await this.native_.stopServiceAndWait();
+    this.native_.disposeSerial();
     this.native_.closeAllFiles();
   }
 
@@ -170,6 +174,7 @@ export class StudioController {
       nearby: this.host_.nearby(),
       recordings: this.host_.recordings(),
       deviceDetails: this.host_.deviceDetails(),
+      wired: this.host_.wired(),
       version: this.options.version,
     };
   }
@@ -209,6 +214,7 @@ export class StudioController {
     const wasRunning = this.started;
     await this.host_.stop();
     await this.native_.stopServiceAndWait();
+    this.native_.disposeSerial();
     this.native_.closeAllFiles();
     this.hostOff();
     const { native, host } = this.build(folder);

@@ -13,6 +13,10 @@ import { isPlainObject, pyInt, pyStr, pyTruthy } from '../py';
 import { RESULT_CHUNK_TYPE, ResultChunkReassembler } from '../resultChunks';
 import { parseJsonKeepFloats } from '../floatJson';
 import { buildTimeResponse, isTimeRequest } from '../time';
+import { USB_ADDRESS_PREFIX } from '../wired/link';
+
+/** A device on this relay's USB cable (PROTOCOL.md 9), as the Desktop sees it. */
+export const USB_TRANSPORT_PATH = 'arduino_usb';
 import { PROTOCOL, STREAM_PORT } from '../wire';
 import { DiscoveryResponder, MANAGED_OFFER_PRIORITY, NON_OWNER_OFFER_DELAY_MS } from './discovery';
 import { GatewayOperations } from './operations';
@@ -162,6 +166,11 @@ export interface GatewayRuntimeOptions {
   findmeNonOwnerDelayMs?: number;
   /** adopt(): how long to wait for an unknown device to answer a probe (default ADOPT_ADDRESS_WAIT_MS; tests 0). */
   adoptAddressWaitMs?: number;
+  /**
+   * Whether a device's packets and messages go upstream (default: all do).
+   * NH Studio / NH Pocket let a wired device stay local (PROTOCOL.md 9).
+   */
+  forwardPolicy?: (deviceUid: string) => boolean;
 }
 
 function errorMessage(error: unknown): string {
@@ -199,6 +208,7 @@ export class GatewayRuntime {
   private lastUpdateCheckAt: number | null = null;
   private updateCheck: Promise<void> | null = null;
   private observer: GatewayRuntimeObserver;
+  private forwardPolicy: ((deviceUid: string) => boolean) | null;
   /** device uid -> monotonic ms of the last automatic reclaim. */
   private readonly reclaimedAt = new Map<string, number>();
   /** device uid -> the relay it is attached to, when that is not this one (from its FindMe). */
@@ -220,6 +230,7 @@ export class GatewayRuntime {
     this.updateControl = options.updateControl;
     this.streamSocket = options.streamSocket;
     this.observer = options.observer ?? {};
+    this.forwardPolicy = options.forwardPolicy ?? null;
     const config = this.configStore.snapshot();
 
     this.state = new GatewayState({
@@ -446,6 +457,12 @@ export class GatewayRuntime {
   private noteDevice(deviceUid: unknown, info: { ip?: string; name?: string; hardware_model?: string; firmware_version?: string }): void {
     const uid = normalizeDeviceUid(deviceUid);
     if (!uid) return;
+    // A wired device's pseudo address means nothing once the cable is out.
+    if (info.ip !== undefined && info.ip.startsWith(USB_ADDRESS_PREFIX)) {
+      const { ip: _ip, ...rest } = info;
+      if (Object.keys(rest).length === 0) return;
+      info = rest;
+    }
     try {
       this.configStore.noteDevice(uid, info, this.clock.nowMs())?.catch((error: unknown) => this.logger.warn(`device hint ${uid}: ${errorMessage(error)}`));
     } catch (error) {
@@ -842,6 +859,7 @@ export class GatewayRuntime {
     // released) is neither served nor relayed: it is only "nearby".
     const denied = Boolean(deviceUid && (this.configStore.isDenied(deviceUid) || this.notOurs(deviceUid)));
     const sameArduinoPeer = this.arduinoHosts.get(deviceUid) === addr.ip;
+    const wired = addr.ip.startsWith(USB_ADDRESS_PREFIX);
     let attached = false;
     if (isHeartbeat && deviceUid && !denied) {
       attached = true;
@@ -851,7 +869,7 @@ export class GatewayRuntime {
       this.udpCommands.setSession(deviceUid, addr);
       this.state.recordHeartbeat(
         deviceUid,
-        { device_uid: deviceUid, device_name: `NHOS-${deviceUid}`, protocol: PROTOCOL, transport_path: 'arduino_heartbeat' },
+        { device_uid: deviceUid, device_name: `NHOS-${deviceUid}`, protocol: PROTOCOL, transport_path: wired ? USB_TRANSPORT_PATH : 'arduino_heartbeat' },
         addr,
       );
     } else if (
@@ -866,7 +884,7 @@ export class GatewayRuntime {
       this.state.recordControl(
         deviceUid,
         'status',
-        { device_uid: deviceUid, device_name: `NHOS-${deviceUid}`, protocol: PROTOCOL, transport_path: 'arduino_udp' },
+        { device_uid: deviceUid, device_name: `NHOS-${deviceUid}`, protocol: PROTOCOL, transport_path: wired ? USB_TRANSPORT_PATH : 'arduino_udp' },
         addr,
         true,
       );
@@ -876,12 +894,26 @@ export class GatewayRuntime {
     // only gates the session/roster update above). An incomplete one only
     // while the device is being served.
     const serving = Boolean(deviceUid && (isArduino || this.state.isServing(deviceUid)));
-    const forwarded = Boolean(deviceUid && !denied && serving && !isHeartbeat);
+    const forwarded = Boolean(deviceUid && !denied && serving && !isHeartbeat && this.forwards(deviceUid));
     if (deviceUid && !isHeartbeat) this.state.recordUdpPacket(deviceUid, payload.length, forwarded);
     if (forwarded) this.upstreamLink.sendPacket(payload);
     if (deviceUid && !this.configStore.isDenied(deviceUid)) {
       const kind = isHeartbeat ? 'heartbeat' : isArduino ? 'stream' : 'other';
       this.notify('packet', (o) => o.onDevicePacket?.(deviceUid, payload, addr, { kind, attached, forwarded }));
+    }
+  }
+
+  /** Replaces the forwardPolicy option; null forwards every device. */
+  setForwardPolicy(policy: ((deviceUid: string) => boolean) | null): void {
+    this.forwardPolicy = policy;
+  }
+
+  private forwards(deviceUid: string): boolean {
+    if (this.forwardPolicy === null) return true;
+    try {
+      return this.forwardPolicy(deviceUid);
+    } catch {
+      return true;
     }
   }
 
@@ -948,11 +980,11 @@ export class GatewayRuntime {
     if (messageType === 'result') {
       if ('cmd' in data && !('command' in data)) data.command = data.cmd;
       if ('ok' in data && !('status' in data)) data.status = pyTruthy(data.ok) ? 'ok' : 'error';
-      setDefault(data, 'transport_path', 'arduino_udp');
+      setDefault(data, 'transport_path', addr.ip.startsWith(USB_ADDRESS_PREFIX) ? USB_TRANSPORT_PATH : 'arduino_udp');
       this.udpCommands.handleResult(deviceUid, data);
     }
     this.state.recordControl(deviceUid, messageType, data, addr, true, this.upstreamLink.gatewayId);
-    this.upstreamLink.sendDeviceMessage(messageType, data);
+    if (this.forwards(deviceUid)) this.upstreamLink.sendDeviceMessage(messageType, data);
     this.notify('message', (o) => o.onDeviceMessage?.(messageType, data, addr));
   }
 }

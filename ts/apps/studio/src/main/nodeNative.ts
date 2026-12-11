@@ -28,6 +28,8 @@ import {
   type NativeSubscription,
   type NetworkInterfaceInfo,
   RAW_SOURCE,
+  type SerialEvent,
+  type SerialPortInfo,
   type RawCaptureStats,
   STREAM_PORT,
   type TimeServedEvent,
@@ -35,6 +37,7 @@ import {
 
 import { NodeClock, NodeUdpSocket, PortInUseError } from './nodeAdapters';
 import { NodeFiles } from './nodeFiles';
+import { NodeSerial } from './nodeSerial';
 
 export const RAW_BUFFER_BYTES = 64 * 1024;
 /** How often a failed bind is retried while the service is wanted. */
@@ -69,6 +72,8 @@ export interface NodeNativeOptions {
   bindRetryMs?: number;
   /** Called when the service state or its error changes (bound, failed, stopped). */
   onStateChange?: () => void;
+  /** USB serial for wired devices (nodeSerial.ts); off in tests. */
+  serial?: boolean;
 }
 
 function uidHex(data: Uint8Array, offset: number): string {
@@ -115,6 +120,7 @@ export class NodeNative extends NodeFiles implements HostNative {
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private bindError = '';
   private readonly counters = { datagramsIn: 0, datagramsOut: 0, timeRequests: 0, sendErrors: 0, lastError: '' };
+  private readonly serial: NodeSerial | null;
 
   constructor(options: NodeNativeOptions) {
     super(options.root, options.exportDir);
@@ -124,6 +130,35 @@ export class NodeNative extends NodeFiles implements HostNative {
     this.bindHost = options.host ?? '0.0.0.0';
     this.bindRetryMs = options.bindRetryMs ?? BIND_RETRY_MS;
     this.onStateChange = options.onStateChange ?? (() => undefined);
+    this.serial = options.serial ? new NodeSerial(this.logger) : null;
+  }
+
+  // -- USB serial (wired devices) -------------------------------------------------
+
+  serialPorts(): SerialPortInfo[] {
+    return this.serial?.serialPorts() ?? [];
+  }
+
+  serialOpen(id: string, baud: number): Promise<boolean> {
+    return this.serial ? this.serial.serialOpen(id, baud) : Promise.resolve(false);
+  }
+
+  serialWrite(id: string, base64: string): void {
+    if (!this.serial) throw new Error('serial_unavailable');
+    this.serial.serialWrite(id, base64);
+  }
+
+  serialClose(id: string): void {
+    this.serial?.serialClose(id);
+  }
+
+  addSerialListener(listener: (event: SerialEvent) => void): NativeSubscription {
+    return this.serial ? this.serial.addSerialListener(listener) : { remove: () => undefined };
+  }
+
+  /** Closes the serial ports (app quit). */
+  disposeSerial(): void {
+    this.serial?.dispose();
   }
 
   // -- service / UDP ------------------------------------------------------------

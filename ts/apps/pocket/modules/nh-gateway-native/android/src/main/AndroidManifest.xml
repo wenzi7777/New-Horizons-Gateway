@@ -12,6 +12,8 @@
   <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
   <!-- In-app update: open the package installer on a downloaded release APK. -->
   <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+  <!-- Wired boards over USB OTG (UsbSerialHub.kt); phones without it still install. -->
+  <uses-feature android:name="android.hardware.usb.host" android:required="false" />
 
   <application>
     <!-- connectedDevice, not dataSync: dataSync is capped at 6 h a day on
