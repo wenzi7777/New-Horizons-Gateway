@@ -1,27 +1,51 @@
 {
   "version": "v2.21.0-beta.2",
   "notes_url": "https://raw.githubusercontent.com/wenzi7777/New-Horizons-Gateway/studio-v2.21.0-beta.2/releases/notes/studio-v2.21.0-beta.2.md",
-  "released_at": "2026-12-11T16:22:41.637Z",
+  "released_at": "2026-12-11T16:53:16.458Z",
   "assets": {
     "darwin-arm64": {
       "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.21.0-beta.2/NH-Studio-2.21.0-beta.2-mac-arm64.dmg",
       "sha256": "7b58ec96408685cc96c850204b40518f0f84c788f55224f6b62563ca22e727d6",
-      "size": 123790138
+      "size": 123790138,
+      "virustotal": {
+        "url": "https://www.virustotal.com/gui/file/7b58ec96408685cc96c850204b40518f0f84c788f55224f6b62563ca22e727d6",
+        "malicious": 0,
+        "suspicious": 0,
+        "scanned_at": "2026-12-11T16:28:31.165Z"
+      }
     },
     "darwin-x64": {
       "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.21.0-beta.2/NH-Studio-2.21.0-beta.2-mac-x64.dmg",
       "sha256": "8444f5110bbdb5b5285435fc139e41116b65f09a6c94a0709821efa1ef9ea71b",
-      "size": 129511101
+      "size": 129511101,
+      "virustotal": {
+        "url": "https://www.virustotal.com/gui/file/8444f5110bbdb5b5285435fc139e41116b65f09a6c94a0709821efa1ef9ea71b",
+        "malicious": 0,
+        "suspicious": 0,
+        "scanned_at": "2026-12-11T16:30:51.886Z"
+      }
     },
     "win32-x64": {
       "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.21.0-beta.2/NH-Studio-2.21.0-beta.2-win-x64.exe",
       "sha256": "bfa16e76632de9efa40a0a722461738c350b1ce1a7be57884afc2207ab92c000",
-      "size": 123776655
+      "size": 123776655,
+      "virustotal": {
+        "url": "https://www.virustotal.com/gui/file/bfa16e76632de9efa40a0a722461738c350b1ce1a7be57884afc2207ab92c000",
+        "malicious": 0,
+        "suspicious": 0,
+        "scanned_at": "2026-12-11T16:34:13.318Z"
+      }
     },
     "linux-x64": {
       "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.21.0-beta.2/NH-Studio-2.21.0-beta.2-linux-x86_64.AppImage",
       "sha256": "7f859054f3169a908b7c71e57d308c684ffda033214477c1ea74517afbb00b94",
-      "size": 128705255
+      "size": 128705255,
+      "virustotal": {
+        "url": "https://www.virustotal.com/gui/file/7f859054f3169a908b7c71e57d308c684ffda033214477c1ea74517afbb00b94",
+        "malicious": 0,
+        "suspicious": 0,
+        "scanned_at": "2026-12-11T16:25:10.141Z"
+      }
     }
   }
 }
