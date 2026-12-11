@@ -68,12 +68,21 @@ export function WiredDock({ onOpen }: { onOpen: (uid: string, section?: string) 
     if (insert !== 'in') return;
     const ready = wired?.phase === 'ready';
     const wait = ready ? INSERT_HOLD_MS : Math.max(0, INSERT_MAX_MS - (Date.now() - insertSince.current));
+    let leave: ReturnType<typeof setTimeout> | null = null;
     const timer = setTimeout(() => {
       setInsert('leaving');
-      setTimeout(() => setInsert('off'), LEAVE_MS);
+      leave = setTimeout(() => setInsert('off'), LEAVE_MS);
     }, wait);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      if (leave) clearTimeout(leave);
+    };
   }, [insert, wired?.phase]);
+
+  // Unplugged while the card still waits for the hello: drop it with the dock.
+  useEffect(() => {
+    if (!attached && insert === 'in') setInsert('off');
+  }, [attached, insert]);
 
   useEffect(() => {
     if (attached) {
@@ -91,7 +100,16 @@ export function WiredDock({ onOpen }: { onOpen: (uid: string, section?: string) 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attached, wired]);
 
-  if (!shown) return stopDialog;
+  if (!shown) {
+    // Nothing plugged in: a small marker says the cable works here.
+    if (!wired?.supported) return stopDialog;
+    return (
+      <>
+        {stopDialog}
+        <WiredIdleMarker waiting={wired.waiting} onReconnect={() => void api.reconnectWired()} />
+      </>
+    );
+  }
   const view = attached && wired ? wired : shown;
   const device = view.device;
   const name = device?.name || view.port?.name || '';
@@ -183,6 +201,34 @@ export function WiredDock({ onOpen }: { onOpen: (uid: string, section?: string) 
       </section>
       )}
     </>
+  );
+}
+
+/**
+ * The idle marker (no board on the cable): a small cable icon in the corner;
+ * hovering says a USB board can be used here. With a board the user
+ * disconnected still plugged in, clicking reconnects it.
+ */
+function WiredIdleMarker({ waiting, onReconnect }: { waiting: number; onReconnect: () => void }) {
+  const wt = useWiredT();
+  const text = waiting > 0 ? wt('idleDismissed') : wt('idleReady');
+  return (
+    <div className="wired-idle">
+      <button
+        type="button"
+        className={`wired-idle-button${waiting > 0 ? ' dismissed' : ''}`}
+        aria-label={text}
+        aria-disabled={waiting === 0}
+        onClick={() => waiting > 0 && onReconnect()}
+      >
+        <Cable size={14} strokeWidth={1.8} aria-hidden="true" />
+        <span className="wired-idle-dot" aria-hidden="true" />
+      </button>
+      <span className="wired-idle-tip" role="tooltip">
+        <strong>{wt('idleTitle')}</strong>
+        <span>{text}</span>
+      </span>
+    </div>
   );
 }
 

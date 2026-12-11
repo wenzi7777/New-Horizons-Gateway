@@ -91,6 +91,71 @@
   .wired-dock-forward-label, .wired-dock-chips { display: none; }
 }
 
+/* ---- idle marker (nothing on the cable) ------------------------------------ */
+
+.wired-idle {
+  position: absolute;
+  right: 14px;
+  bottom: 12px;
+  z-index: 30;
+}
+.wired-idle-button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--chrome);
+  backdrop-filter: var(--blur-chrome);
+  color: var(--text-dim);
+  box-shadow: var(--shadow-sm);
+  opacity: 0.75;
+  transition: opacity var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+  cursor: default;
+}
+.wired-idle:hover .wired-idle-button { opacity: 1; color: var(--accent); }
+.wired-idle-button.dismissed { cursor: pointer; }
+.wired-idle-button.dismissed:active { transform: scale(0.94); }
+.wired-idle-dot {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1.5px solid var(--panel-solid);
+  background: var(--success);
+}
+.wired-idle-button.dismissed .wired-idle-dot { background: var(--text-dim); }
+.wired-idle-tip {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  display: grid;
+  gap: 2px;
+  width: max-content;
+  max-width: 260px;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: var(--panel-solid);
+  box-shadow: var(--shadow-md);
+  font-size: 12px;
+  color: var(--text-muted);
+  opacity: 0;
+  transform: translateY(4px);
+  pointer-events: none;
+  transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+}
+.wired-idle-tip strong { color: var(--text); font-size: 13px; }
+.wired-idle:hover .wired-idle-tip,
+.wired-idle-button:focus-visible + .wired-idle-tip { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .wired-idle-tip { transform: none; }
+}
+
 /* ---- plug-in card ----------------------------------------------------------- */
 
 .wired-insert {

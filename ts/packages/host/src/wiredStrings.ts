@@ -5,6 +5,9 @@ import type { Locale } from '@nhgw/ui-tokens';
 
 const en = {
   dockLabel: 'Wired device',
+  idleTitle: 'Wired connection ready',
+  idleReady: 'Plug a board in by USB to set it up, stream and record over the cable.',
+  idleDismissed: 'A board is plugged in but disconnected. Click to connect it.',
   phaseAttaching: 'Connecting over USB…',
   phaseReady: 'Connected by USB',
   phaseLost: 'Not answering: check the cable',
@@ -68,6 +71,9 @@ export type WiredStringKey = keyof typeof en;
 
 const ja: Record<WiredStringKey, string> = {
   dockLabel: '有線接続デバイス',
+  idleTitle: '有線接続を利用できます',
+  idleReady: 'USB でボードをつなぐと、ケーブル経由で設定・ストリーミング・録画ができます。',
+  idleDismissed: '接続済みのボードが切断されています。クリックで接続します。',
   phaseAttaching: 'USB で接続中…',
   phaseReady: 'USB で接続済み',
   phaseLost: '応答なし：ケーブルを確認してください',
@@ -129,6 +135,9 @@ const ja: Record<WiredStringKey, string> = {
 
 const zhCN: Record<WiredStringKey, string> = {
   dockLabel: '有线连接设备',
+  idleTitle: '有线连接可用',
+  idleReady: '用 USB 插上设备，即可通过数据线设置、串流和录制。',
+  idleDismissed: '已插上的设备被断开，点击重新连接。',
   phaseAttaching: '正在通过 USB 连接…',
   phaseReady: '已通过 USB 连接',
   phaseLost: '无响应：请检查数据线',

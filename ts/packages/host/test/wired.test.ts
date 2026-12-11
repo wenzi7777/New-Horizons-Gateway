@@ -178,6 +178,40 @@ describe('wired device', () => {
     expect(view.port?.id).toBe('COM9');
   });
 
+  it('an unplug reported as a close first does not replay the plug-in', async () => {
+    const native = new SerialNative();
+    native.ports = [PORT];
+    const host = new AppHost({
+      native,
+      clientType: 'studio',
+      platform: 'darwin',
+      connector: new OfflineConnector(),
+      share: async () => {},
+      logger: { info() {}, warn() {}, error() {} },
+      tickIntervalMs: 60_000,
+    });
+    hosts.push(host);
+    await host.start();
+    await settle();
+    native.fromDevice(wire.USB_TYPE_HELLO, hello());
+    await settle();
+    const count = host.wired().attachCount;
+    expect(host.wired().phase).toBe('ready');
+
+    // The OS closes the port before the next poll drops it from the list.
+    native.open.delete(PORT.id);
+    native.emit({ type: 'closed', id: PORT.id, reason: 'disconnected' });
+    await settle();
+    expect(host.wired()).toMatchObject({ phase: 'none', attachCount: count, waiting: 0 });
+    native.plug([]);
+    await settle();
+    expect(host.wired()).toMatchObject({ phase: 'none', attachCount: count });
+    // Plugged in again: a fresh attach (the plug-in card plays).
+    native.plug([PORT]);
+    await settle();
+    expect(host.wired()).toMatchObject({ phase: 'attaching', attachCount: count + 1 });
+  });
+
   it('disconnect leaves the board alone until it is plugged in again', async () => {
     const native = new SerialNative();
     native.ports = [PORT];

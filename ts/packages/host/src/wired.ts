@@ -68,11 +68,22 @@ type Active = {
   pinnedUid: string;
 };
 
+/** How long a port that closed under us waits before it is reopened while still listed. */
+export const CLOSED_HOLD_MS = 3_000;
+
 export class WiredManager {
   private ports: SerialPortInfo[] = [];
   private active: Active | null = null;
   /** Ports the user disconnected: not reopened until they are unplugged. */
   private readonly dismissed = new Set<string>();
+  /**
+   * Ports that just closed under us (unplugged, as a rule), with the time
+   * they may be reopened. The OS reports the close before the next port poll
+   * drops the port, so reopening at once replayed the plug-in (and a quick
+   * replug then reused that stale attach, with no plug-in at all). Held until
+   * the port list no longer has it, or for CLOSED_HOLD_MS if it stays listed.
+   */
+  private readonly closedHold = new Map<string, number>();
   private nextToken = 1;
   private attachCount = 0;
   private lastStreamAt: number | null = null;
@@ -122,8 +133,10 @@ export class WiredManager {
       case 'closed':
         if (this.active?.port.id === event.id) {
           this.options.logger.info(`wired: ${event.id} closed (${event.reason || 'unplugged'})`);
+          this.closedHold.set(event.id, this.options.clock.monotonicMs() + CLOSED_HOLD_MS);
           this.detach(false);
           this.attachNext();
+          this.options.changed();
         }
         return;
       default:
@@ -132,6 +145,20 @@ export class WiredManager {
   }
 
   tick(): void {
+    if (this.closedHold.size > 0 && !this.active) {
+      const now = this.options.clock.monotonicMs();
+      let freed = false;
+      for (const [id, until] of [...this.closedHold]) {
+        if (now >= until) {
+          this.closedHold.delete(id);
+          freed = true;
+        }
+      }
+      if (freed) {
+        this.attachNext();
+        if (this.active) this.options.changed();
+      }
+    }
     this.active?.link?.tick();
   }
 
@@ -173,6 +200,7 @@ export class WiredManager {
   /** Opens a dismissed (or failed) port again. */
   reconnect(): void {
     this.dismissed.clear();
+    this.closedHold.clear();
     if (this.active && (this.active.error || !this.active.link)) this.detach(true);
     this.attachNext();
     this.options.changed();
@@ -185,7 +213,7 @@ export class WiredManager {
 
   view(): WiredView {
     const active = this.active;
-    const waiting = this.ports.filter((p) => p.id !== active?.port.id && !this.dismissed.has(p.id)).length;
+    const waiting = this.ports.filter((p) => p.id !== active?.port.id && !this.dismissed.has(p.id) && !this.closedHold.has(p.id)).length;
     if (!active) {
       return { supported: this.supported, phase: 'none', attachCount: this.attachCount, waiting, port: null, device: null, forward: false, pauseCharge: this.pauseCharge(), chargePaused: false, streaming: false, noisy: false, error: '', recordingStopped: this.recordingStopped };
     }
@@ -222,6 +250,7 @@ export class WiredManager {
     this.ports = ports;
     const ids = new Set(ports.map((p) => p.id));
     for (const id of [...this.dismissed]) if (!ids.has(id)) this.dismissed.delete(id);
+    for (const id of [...this.closedHold.keys()]) if (!ids.has(id)) this.closedHold.delete(id);
     if (this.active && !ids.has(this.active.port.id)) {
       this.options.logger.info(`wired: ${this.active.port.name} unplugged`);
       this.detach(false);
@@ -232,7 +261,7 @@ export class WiredManager {
 
   private attachNext(): void {
     if (this.active || !this.supported) return;
-    const port = this.ports.find((p) => !this.dismissed.has(p.id));
+    const port = this.ports.find((p) => !this.dismissed.has(p.id) && !this.closedHold.has(p.id));
     if (port) this.attach(port);
   }
 
