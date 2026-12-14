@@ -1,12 +1,18 @@
 {
   "version": "v2.21.0-beta.7",
   "notes_url": "https://raw.githubusercontent.com/wenzi7777/New-Horizons-Gateway/studio-v2.21.0-beta.7/releases/notes/studio-v2.21.0-beta.7.md",
-  "released_at": "2026-12-14T08:20:06.883Z",
+  "released_at": "2026-12-14T08:49:49.003Z",
   "assets": {
     "android": {
       "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.21.0-beta.7/nh-pocket-v2.21.0-beta.7.apk",
       "sha256": "2fe50f7c8ccf77756d66a0e96496c58da1face7efb532e6d5869cdcea9a8d2ea",
-      "size": 105049749
+      "size": 105049749,
+      "virustotal": {
+        "url": "https://www.virustotal.com/gui/file/2fe50f7c8ccf77756d66a0e96496c58da1face7efb532e6d5869cdcea9a8d2ea",
+        "malicious": 0,
+        "suspicious": 0,
+        "scanned_at": "2026-12-14T08:36:04.246Z"
+      }
     }
   }
 }
