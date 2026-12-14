@@ -79,7 +79,6 @@ export function RunningAppCard({
             {load && load.borrowedUs > 0 && state === 'running' ? <em className="dapps-borrowing">{t('appsBorrowing')}</em> : null}
           </span>
         </div>
-        <AppSwitch checked disabled={disabled} pending={pending} label={t('appsTurnOff', { app: app.name })} onChange={() => onToggle()} />
       </header>
 
       <div className={`dapps-card-preview${drawsOled || ledRequest || strip ? '' : ' empty'}`}>
@@ -125,6 +124,11 @@ export function RunningAppCard({
           </span>
         ) : null}
       </footer>
+
+      {/* Its own row: a menu + Apply does not fit beside the name in a 230 px card. */}
+      <div className="dapps-card-actions">
+        <AppSwitch checked disabled={disabled} pending={pending} label={t('appsTurnOff', { app: app.name })} onChange={() => onToggle()} />
+      </div>
     </article>
   );
 }

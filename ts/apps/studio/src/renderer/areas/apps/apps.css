@@ -337,6 +337,17 @@ button.sdk-diagnostic:hover { background: var(--panel-soft); }
   cursor: pointer;
   transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-med) var(--ease-out);
 }
+/* No child may widen the card's single grid column past the card. */
+.dapps-card > * {
+  min-width: 0;
+}
+.dapps-card-actions .onoff-apply {
+  display: flex;
+}
+.dapps-card-actions .onoff-apply > :first-child {
+  flex: 1;
+  min-width: 0;
+}
 .dapps-card:hover {
   box-shadow: var(--shadow-md);
 }
