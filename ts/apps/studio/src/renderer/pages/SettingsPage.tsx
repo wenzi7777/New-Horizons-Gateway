@@ -278,7 +278,7 @@ function ConnectionSection({ st }: { st: ST }) {
 function WiredEnableCard() {
   const { snapshot, updateSettings, exec } = useStudio();
   const wt = useWiredT();
-  const on = (snapshot?.settings as StudioSettings | undefined)?.wiredEnabled ?? true;
+  const on = (snapshot?.settings as StudioSettings | undefined)?.wiredEnabled ?? false;
   const supported = snapshot?.wired?.supported ?? false;
   return (
     <Card title={wt('enableTitle')} copy={wt('enableSettingHint')}>

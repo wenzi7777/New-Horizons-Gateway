@@ -56,7 +56,7 @@ import { RecordingCatalog, recordingDirectory, recordingIdOf } from './recording
 import { recoverCaptures } from './recovery';
 import { relayToken } from './sync/config';
 import { LatestThrottle } from './throttle';
-import { WIRED_ENABLED_KEY, WiredManager } from './wired';
+import { WiredManager, wiredEnabledIn, wiredOptInMigration } from './wired';
 import {
   configPatchFromSettings,
   deviceView,
@@ -610,6 +610,8 @@ export class AppHost implements HostStore {
     // An id is required to run; a damaged or hand-edited config may lack one.
     if (!config.gateway_id) patch.gateway_id = newRelayId(this.clientType);
     if (!config.enabled) patch.enabled = true;
+    // The wired connection became opt-in: every config from before is turned off once.
+    Object.assign(patch, wiredOptInMigration(config));
     const outcome = file.lastLoad;
     if (outcome === 'reset') this.logger.warn(`config: nothing recoverable; new relay id ${config.gateway_id}`);
     else if (outcome === 'recovered') this.logger.warn(`config: rebuilt with relay id ${config.gateway_id}`);
@@ -1028,7 +1030,7 @@ export class AppHost implements HostStore {
     const n = this.native;
     return {
       supported: typeof n.serialOpen === 'function',
-      enabled: this.configStore?.snapshot()[WIRED_ENABLED_KEY] !== false,
+      enabled: this.configStore ? wiredEnabledIn(this.configStore.snapshot()) : false,
       phase: 'none',
       attachCount: 0,
       waiting: 0,

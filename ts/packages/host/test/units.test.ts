@@ -9,6 +9,7 @@ import { resultOutcome } from '../src/host';
 import { decideRecovery, parseSidecar } from '../src/recovery';
 import { recordingDirectory } from '../src/recordings';
 import { LatestThrottle, type TimerPort } from '../src/throttle';
+import { wiredOptInMigration } from '../src/wired';
 import {
   configPatchFromSettings,
   deviceView,
@@ -192,6 +193,16 @@ describe('views', () => {
     expect(isolationSuspected(null, wifi, 0)).toBe(false);
   });
 
+  it('turns an older config\'s wired connection off once', () => {
+    expect(wiredOptInMigration({ wired_enabled: true })).toEqual({ wired_enabled: false, wired_opt_in: true });
+    expect(wiredOptInMigration({})).toEqual({ wired_enabled: false, wired_opt_in: true });
+    // Once migrated, the user's own choice stays.
+    expect(wiredOptInMigration({ wired_enabled: true, wired_opt_in: true })).toEqual({});
+    const migrated = normalizeConfig({ ...defaultConfig(), wired_enabled: true, ...wiredOptInMigration({ wired_enabled: true }) });
+    expect(settingsFromConfig(migrated).wiredEnabled).toBe(false);
+    expect(migrated.wired_opt_in).toBe(true);
+  });
+
   it('settings round-trip through the config', () => {
     const config = normalizeConfig({ ...defaultConfig(), ...hostDefaultConfig('pocket-1234', 'NH Pocket') });
     expect(settingsFromConfig(config)).toEqual({
@@ -205,10 +216,10 @@ describe('views', () => {
       theme: 'auto',
       uiStyle: 'modern',
       locale: 'system',
-      wiredEnabled: true,
+      wiredEnabled: false,
     });
-    expect(configPatchFromSettings({ wiredEnabled: false })).toEqual({ wired_enabled: false });
-    expect(settingsFromConfig(normalizeConfig({ ...config, wired_enabled: false })).wiredEnabled).toBe(false);
+    expect(configPatchFromSettings({ wiredEnabled: true })).toEqual({ wired_enabled: true });
+    expect(settingsFromConfig(normalizeConfig({ ...config, wired_enabled: true })).wiredEnabled).toBe(true);
     const patch = configPatchFromSettings({ relayEnabled: false, serverTarget: 'manual', manualUrl: ' ws://10.0.0.1:5051/x ', locale: 'ja' });
     expect(patch).toEqual({ pocket_relay_enabled: false, target_mode: 'manual', manual_url: 'ws://10.0.0.1:5051/x', pocket_locale: 'ja' });
     const next = settingsFromConfig(normalizeConfig({ ...config, ...patch }));

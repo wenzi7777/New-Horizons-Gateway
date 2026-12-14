@@ -25,6 +25,6 @@ export * from './profiles';
 export * as apps from './apps';
 export * from './sync';
 export * from './tools';
-export { WiredManager, WIRED_ENABLED_KEY, WIRED_FORWARD_KEY, WIRED_PAUSE_CHARGE_KEY } from './wired';
+export { WiredManager, wiredEnabledIn, wiredOptInMigration, WIRED_ENABLED_KEY, WIRED_OPT_IN_KEY, WIRED_FORWARD_KEY, WIRED_PAUSE_CHARGE_KEY } from './wired';
 export * from './wifiSetup';
 export * from './wiredStrings';

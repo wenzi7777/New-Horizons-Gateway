@@ -5,6 +5,8 @@
 // hello; then the card settles and the dock springs in. Tapping the dock opens
 // the device's page (Wi-Fi setup at its top); the dock also says whether the
 // device is relayed to the server, and warns that USB disturbs the readings.
+// With nothing plugged in, a small floating card holds the wired connection's
+// quick on/off switch (off by default).
 import { useRouter } from 'expo-router';
 import { AlertTriangle, Cable, ChevronRight, Unplug } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
@@ -14,6 +16,7 @@ import { portLabel, shortDeviceId, type WiredView } from '@nhgw/host';
 import { useStore } from '../store';
 import { useTheme } from '../theme';
 import { useWired, useWiredT } from '../wired';
+import { Toggle } from './primitives';
 import { WiredInsertScene, WiredTile } from './WiredBoardArt';
 
 const INSERT_HOLD_MS = 1100;
@@ -155,60 +158,75 @@ export function WiredDock() {
 }
 
 /**
- * Nothing on the cable: a small cable icon floating above the tab bar says a
- * USB board can be used here. A tap shows the note (no hover on a phone);
- * with a board plugged in but disconnected, tapping the note connects it.
+ * Nothing on the cable: a small card floating above the tab bar says whether
+ * the wired connection is on and holds its quick switch (takes effect at
+ * once, the same setting as Settings). With a board plugged in but
+ * disconnected, it offers to connect it again.
  */
-export function WiredIdleMarker({ bottom }: { bottom: number }) {
+export function WiredQuickCard({ bottom }: { bottom: number }) {
   const wired = useWired();
   const store = useStore();
   const theme = useTheme();
   const { colors } = theme;
   const wt = useWiredT();
-  const [open, setOpen] = useState(false);
   const fade = useRef(new Animated.Value(0)).current;
-  const idle = wired.supported && wired.enabled && wired.phase === 'none';
-  const dismissed = wired.waiting > 0;
+  const [pending, setPending] = useState(false);
+  const idle = wired.supported && wired.phase === 'none';
+  const enabled = wired.enabled;
+  const dismissed = enabled && wired.waiting > 0;
 
   useEffect(() => {
     Animated.timing(fade, { toValue: idle ? 1 : 0, duration: 200, useNativeDriver: true }).start();
-    if (!idle) setOpen(false);
   }, [idle, fade]);
 
-  // The note closes by itself.
-  useEffect(() => {
-    if (!open) return;
-    const timer = setTimeout(() => setOpen(false), 5000);
-    return () => clearTimeout(timer);
-  }, [open]);
-
   if (!idle) return null;
-  const text = dismissed ? wt('idleDismissed') : wt('idleReady');
+  const status = !enabled ? wt('quickOff') : dismissed ? wt('quickDismissed') : wt('quickReady');
+  const toggle = (next: boolean) => {
+    setPending(true);
+    void store
+      .updateSettings({ wiredEnabled: next })
+      .catch(() => undefined)
+      .finally(() => setPending(false));
+  };
   return (
-    <Animated.View pointerEvents="box-none" style={[styles.idle, { bottom, opacity: fade }]}>
-      {open ? (
-        <Pressable
-          accessibilityRole={dismissed ? 'button' : 'text'}
-          onPress={() => {
-            setOpen(false);
-            if (dismissed) store.reconnectWired();
-          }}
-          style={[styles.idleTip, { backgroundColor: colors.panelSolid, borderColor: colors.line }]}
-        >
-          <Text style={{ color: colors.text, fontSize: 13, fontWeight: '600' }}>{wt('idleTitle')}</Text>
-          <Text style={{ color: colors.textMuted, fontSize: 12 }}>{text}</Text>
-        </Pressable>
-      ) : null}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${wt('idleTitle')}. ${text}`}
-        hitSlop={8}
-        onPress={() => setOpen((v) => !v)}
-        style={({ pressed }) => [styles.idleButton, { backgroundColor: colors.panelSolid, borderColor: colors.line }, pressed && { opacity: 0.7 }]}
-      >
-        <Cable size={15} color={open ? colors.accent : colors.textDim} />
-        <View style={[styles.idleDot, { backgroundColor: dismissed ? colors.textDim : colors.success, borderColor: colors.panelSolid }]} />
-      </Pressable>
+    <Animated.View
+      pointerEvents="box-none"
+      style={[
+        styles.quick,
+        { bottom, opacity: fade },
+        { transform: [{ translateY: fade.interpolate({ inputRange: [0, 1], outputRange: [theme.reduceMotion ? 0 : 8, 0] }) }] },
+      ]}
+    >
+      <View accessibilityLabel={wt('quickTitle')} style={[styles.quickCard, { backgroundColor: colors.panelSolid, borderColor: colors.line }]}>
+        <View style={[styles.quickIcon, { backgroundColor: colors.panelSoft }]}>
+          <Cable size={15} color={enabled ? colors.accent : colors.textDim} />
+          <View
+            style={[
+              styles.idleDot,
+              { backgroundColor: !enabled ? colors.textDim : dismissed ? colors.warning : colors.success, borderColor: colors.panelSolid },
+            ]}
+          />
+        </View>
+        <View style={{ flexShrink: 1, minWidth: 0 }}>
+          <Text numberOfLines={1} style={{ color: colors.text, fontSize: 13, fontWeight: '600' }}>
+            {wt('quickTitle')}
+          </Text>
+          <Text numberOfLines={1} style={{ color: colors.textMuted, fontSize: 11.5 }}>
+            {status}
+          </Text>
+        </View>
+        {dismissed ? (
+          <Pressable
+            accessibilityRole="button"
+            hitSlop={6}
+            onPress={() => store.reconnectWired()}
+            style={({ pressed }) => [styles.quickConnect, { borderColor: colors.line }, pressed && { opacity: 0.6 }]}
+          >
+            <Text style={{ color: colors.accent, fontSize: 12, fontWeight: '600' }}>{wt('reconnect')}</Text>
+          </Pressable>
+        ) : null}
+        <Toggle label={wt('enableTitle')} value={enabled} disabled={pending} onValueChange={toggle} />
+      </View>
     </Animated.View>
   );
 }
@@ -263,35 +281,26 @@ function InsertCard({ view, leaving, onGone }: { view: WiredView; leaving: boole
 }
 
 const styles = StyleSheet.create({
-  idle: { position: 'absolute', right: 12, alignItems: 'flex-end', gap: 8 },
-  idleButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    borderWidth: StyleSheet.hairlineWidth,
+  quick: { position: 'absolute', right: 12, left: 12, alignItems: 'flex-end' },
+  quickCard: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    opacity: 0.9,
-    elevation: 3,
-    shadowColor: '#000',
-    shadowOpacity: 0.12,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-  },
-  idleDot: { position: 'absolute', right: 2, bottom: 2, width: 8, height: 8, borderRadius: 4, borderWidth: 1.5 },
-  idleTip: {
-    maxWidth: 260,
-    gap: 2,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 12,
+    gap: 10,
+    maxWidth: 340,
+    paddingLeft: 8,
+    paddingRight: 10,
+    paddingVertical: 7,
+    borderRadius: 14,
     borderWidth: StyleSheet.hairlineWidth,
-    elevation: 6,
+    elevation: 4,
     shadowColor: '#000',
-    shadowOpacity: 0.18,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.14,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 3 },
   },
+  quickIcon: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  quickConnect: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, borderWidth: StyleSheet.hairlineWidth },
+  idleDot: { position: 'absolute', right: 1, bottom: 1, width: 8, height: 8, borderRadius: 4, borderWidth: 1.5 },
   dock: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 16, paddingVertical: 8, gap: 6 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   unplug: { padding: 6 },

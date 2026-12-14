@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { nativeChromeColor } from '@nhgw/ui-tokens';
 
-import { WiredDock, WiredIdleMarker } from '../../ui/components/WiredDock';
+import { WiredDock, WiredQuickCard } from '../../ui/components/WiredDock';
 import { useI18n } from '../../ui/i18n';
 import { useTheme } from '../../ui/theme';
 
@@ -59,7 +59,7 @@ export default function TabLayout() {
           }}
         />
       </Tabs>
-      {barHeight > 0 ? <WiredIdleMarker bottom={barHeight + 10} /> : null}
+      {barHeight > 0 ? <WiredQuickCard bottom={barHeight + 10} /> : null}
     </View>
   );
 }

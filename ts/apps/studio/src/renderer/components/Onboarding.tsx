@@ -193,7 +193,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
             <p>{wt('enableCopy')}</p>
             <div className="onboarding-choices" role="radiogroup" aria-label={wt('enableTitle')}>
               {([true, false] as const).map((on) => {
-                const selected = (settings?.wiredEnabled ?? true) === on;
+                const selected = (settings?.wiredEnabled ?? false) === on;
                 return (
                   <button
                     key={String(on)}

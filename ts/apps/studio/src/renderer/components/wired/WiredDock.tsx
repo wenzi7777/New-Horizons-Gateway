@@ -8,12 +8,14 @@
 // Clicking the dock opens the device's settings (where its Wi-Fi is set up);
 // the dock also holds the relay-to-server setting (menu + Apply) and, while
 // the board reads noisily on USB, the advice to go wireless.
+// With nothing plugged in, a small floating card holds the wired connection's
+// quick on/off switch (off by default).
 import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Cable, ChevronRight, Unplug, Wifi } from 'lucide-react';
 import { portLabel, shortDeviceId, type WiredRecordingStopped, type WiredView } from '@nhgw/host';
 
 import { useStudio } from '../../state/studio';
-import { OnOffApply } from '../ui';
+import { OnOffApply, Switch } from '../ui';
 import { useWired, useWiredT } from './useWired';
 import { WiredInsertScene, WiredTile } from './WiredBoardArt';
 import './wired.css';
@@ -104,12 +106,12 @@ export function WiredDock({ onOpen }: { onOpen: (uid: string, section?: string) 
   }, [attached, wired]);
 
   if (!shown) {
-    // Nothing plugged in: a small marker says the cable works here.
-    if (!wired?.supported || !wired.enabled) return stopDialog;
+    // Nothing plugged in: the floating card with the quick on/off switch.
+    if (!wired?.supported) return stopDialog;
     return (
       <>
         {stopDialog}
-        <WiredIdleMarker waiting={wired.waiting} onReconnect={() => void api.reconnectWired()} />
+        <WiredQuickCard enabled={wired.enabled} waiting={wired.waiting} onReconnect={() => void api.reconnectWired()} />
       </>
     );
   }
@@ -220,30 +222,42 @@ export function WiredDock({ onOpen }: { onOpen: (uid: string, section?: string) 
 }
 
 /**
- * The idle marker (no board on the cable): a small cable icon in the corner;
- * hovering says a USB board can be used here. With a board the user
- * disconnected still plugged in, clicking reconnects it.
+ * The floating card (no board on the cable): says whether the wired
+ * connection is on and holds its quick switch (takes effect at once, the same
+ * setting as Settings → Devices). With a board the user disconnected still
+ * plugged in, it offers to connect it again.
  */
-function WiredIdleMarker({ waiting, onReconnect }: { waiting: number; onReconnect: () => void }) {
+function WiredQuickCard({ enabled, waiting, onReconnect }: { enabled: boolean; waiting: number; onReconnect: () => void }) {
+  const { updateSettings, exec } = useStudio();
   const wt = useWiredT();
-  const text = waiting > 0 ? wt('idleDismissed') : wt('idleReady');
+  const [pending, setPending] = useState(false);
+  const dismissed = enabled && waiting > 0;
+  const status = !enabled ? wt('quickOff') : dismissed ? wt('quickDismissed') : wt('quickReady');
+  const toggle = async (next: boolean) => {
+    setPending(true);
+    try {
+      await exec(wt('enableTitle'), () => updateSettings({ wiredEnabled: next }));
+    } finally {
+      setPending(false);
+    }
+  };
   return (
-    <div className="wired-idle">
-      <button
-        type="button"
-        className={`wired-idle-button${waiting > 0 ? ' dismissed' : ''}`}
-        aria-label={text}
-        aria-disabled={waiting === 0}
-        onClick={() => waiting > 0 && onReconnect()}
-      >
-        <Cable size={14} strokeWidth={1.8} aria-hidden="true" />
-        <span className="wired-idle-dot" aria-hidden="true" />
-      </button>
-      <span className="wired-idle-tip" role="tooltip">
-        <strong>{wt('idleTitle')}</strong>
-        <span>{text}</span>
+    <section className={`wired-quick${enabled ? ' on' : ''}`} aria-label={wt('quickTitle')}>
+      <span className="wired-quick-icon" aria-hidden="true">
+        <Cable size={15} strokeWidth={1.8} />
+        <span className={`wired-quick-dot${dismissed ? ' dismissed' : ''}`} />
       </span>
-    </div>
+      <span className="wired-quick-text">
+        <strong>{wt('quickTitle')}</strong>
+        <span>{status}</span>
+      </span>
+      {dismissed ? (
+        <button type="button" className="button compact" onClick={onReconnect}>
+          {wt('reconnect')}
+        </button>
+      ) : null}
+      <Switch checked={enabled} disabled={pending} aria-label={wt('enableTitle')} title={wt('enableTitle')} onChange={(event) => void toggle(event.currentTarget.checked)} />
+    </section>
   );
 }
 

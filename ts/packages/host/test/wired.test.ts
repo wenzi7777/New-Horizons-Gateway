@@ -111,6 +111,7 @@ describe('wired device', () => {
     });
     hosts.push(host);
     await host.start();
+    await host.updateSettings({ wiredEnabled: true });
     expect(host.wired()).toMatchObject({ supported: true, phase: 'none', attachCount: 0 });
 
     native.plug([PORT]);
@@ -192,6 +193,7 @@ describe('wired device', () => {
     });
     hosts.push(host);
     await host.start();
+    await host.updateSettings({ wiredEnabled: true });
     await settle();
     native.fromDevice(wire.USB_TYPE_HELLO, hello());
     await settle();
@@ -226,6 +228,7 @@ describe('wired device', () => {
     });
     hosts.push(host);
     await host.start();
+    await host.updateSettings({ wiredEnabled: true });
     await settle();
     native.fromDevice(wire.USB_TYPE_HELLO, hello());
     await settle();
@@ -245,7 +248,7 @@ describe('wired device', () => {
     expect(host.wired().phase).toBe('attaching');
   });
 
-  it('turning the wired connection off lets go of the board; on again attaches it', async () => {
+  it('off by default; turning the wired connection off lets go of the board; on again attaches it', async () => {
     const native = new SerialNative();
     native.ports = [PORT];
     const host = new AppHost({
@@ -259,6 +262,13 @@ describe('wired device', () => {
     });
     hosts.push(host);
     await host.start();
+    await settle();
+    // Off by default: the board on the cable is left alone.
+    expect(host.wired().enabled).toBe(false);
+    expect(host.wired().phase).toBe('none');
+    expect(native.open.size).toBe(0);
+
+    await host.updateSettings({ wiredEnabled: true });
     await settle();
     native.fromDevice(wire.USB_TYPE_HELLO, hello());
     await settle();

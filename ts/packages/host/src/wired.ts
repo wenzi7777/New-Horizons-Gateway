@@ -30,8 +30,26 @@ import type { RawCaptures } from './rawCaptures';
 export const WIRED_FORWARD_KEY = 'wired_forward';
 /** Config: keep the board's charger off while wired (default true: charging disturbs the readings). */
 export const WIRED_PAUSE_CHARGE_KEY = 'wired_pause_charge';
-/** Whether this app uses boards on the cable at all (default on; the wizard and settings turn it off). */
+/** Whether this app uses boards on the cable at all (default off; the wizard, settings and the floating card turn it on). */
 export const WIRED_ENABLED_KEY = 'wired_enabled';
+
+/**
+ * Config: set once the wired connection has been reset to off (studio-v2.22.0
+ * made it opt-in). A config without it, from an older version, is turned off
+ * once at load; after that only the user turns it on.
+ */
+export const WIRED_OPT_IN_KEY = 'wired_opt_in';
+
+/** The one-time patch that turns an older config's wired connection off (empty once done). */
+export function wiredOptInMigration(config: Readonly<Record<string, unknown>>): Record<string, unknown> {
+  if (config[WIRED_OPT_IN_KEY] === true) return {};
+  return { [WIRED_ENABLED_KEY]: false, [WIRED_OPT_IN_KEY]: true };
+}
+
+/** Whether a config turns the wired connection on: only an explicit `true` does. */
+export function wiredEnabledIn(config: Readonly<Record<string, unknown>>): boolean {
+  return config[WIRED_ENABLED_KEY] === true;
+}
 
 const LOG_LINES = 200;
 /** How long `streaming` stays true after the last sensor packet. */
@@ -425,7 +443,7 @@ export class WiredManager {
   }
 
   private enabled(): boolean {
-    return this.options.configStore.snapshot()[WIRED_ENABLED_KEY] !== false;
+    return wiredEnabledIn(this.options.configStore.snapshot());
   }
 
   private pauseCharge(): boolean {
