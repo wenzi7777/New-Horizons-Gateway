@@ -131,3 +131,32 @@ describe('StudioUpdater', () => {
     expect(await u.install()).toMatchObject({ phase: 'error', error: 'timeout' });
   });
 });
+
+describe('StudioUpdater.cleanDownloads', () => {
+  it('removes installers left by earlier updates', async () => {
+    const { writeFileSync, readdirSync } = await import('node:fs');
+    const dir = mkdtempSync(join(tmpdir(), 'nhs-clean-'));
+    writeFileSync(join(dir, 'NH-Studio-2.0.0-win-x64.exe'), 'old');
+    writeFileSync(join(dir, 'NH-Studio-2.1.0-mac-arm64.dmg'), 'old');
+    const u = new StudioUpdater({
+      currentVersion: 'v2.1.0',
+      platformKey: 'darwin-arm64',
+      downloadDir: dir,
+      http: fakeHttp(404).http,
+      install: async () => undefined,
+    });
+    expect(await u.cleanDownloads()).toBe(2);
+    expect(readdirSync(dir)).toEqual([]);
+  });
+
+  it('is quiet when the folder does not exist', async () => {
+    const u = new StudioUpdater({
+      currentVersion: 'v2.1.0',
+      platformKey: 'darwin-arm64',
+      downloadDir: join(tmpdir(), 'nhs-missing-' + Date.now()),
+      http: fakeHttp(404).http,
+      install: async () => undefined,
+    });
+    expect(await u.cleanDownloads()).toBe(0);
+  });
+});

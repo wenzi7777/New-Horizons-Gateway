@@ -9,7 +9,7 @@
 // an error dialog.
 import { createHash } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
-import { mkdir, rm } from 'node:fs/promises';
+import { mkdir, readdir, rm } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 
 import { isNewerVersion, manifestUrlFor, parseBinManifest, type PlatformAsset } from '@nhgw/core';
@@ -101,6 +101,33 @@ export class StudioUpdater {
   private set(patch: Partial<UpdateState>): void {
     this.state_ = { ...this.state_, ...patch };
     this.options.onChange?.(this.state);
+  }
+
+  /**
+   * Removes installers left in downloadDir by an earlier update. Called at
+   * start-up: whatever is there was either installed already (this run is
+   * that version or newer) or never installed (it is downloaded again when
+   * wanted). A file still held (Windows: the installer only now exiting)
+   * is left for the next start. Never throws.
+   */
+  async cleanDownloads(): Promise<number> {
+    let names: string[];
+    try {
+      names = await readdir(this.options.downloadDir);
+    } catch {
+      return 0;
+    }
+    let removed = 0;
+    for (const name of names) {
+      if (this.file && join(this.options.downloadDir, name) === this.file) continue;
+      try {
+        await rm(join(this.options.downloadDir, name), { force: true, recursive: true });
+        removed += 1;
+      } catch {
+        // Busy or locked: next start.
+      }
+    }
+    return removed;
   }
 
   /** Reads the manifest; never throws (errors land in the state). */

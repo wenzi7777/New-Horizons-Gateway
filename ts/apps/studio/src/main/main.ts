@@ -285,11 +285,16 @@ function main(): void {
    * Hands a verified download to the OS and quits. macOS: opens the dmg
    * (Finder mounts it; the user drags NH Studio into Applications), or shows
    * a zip in Finder. Windows: runs the NSIS installer (with its normal UI, so
-   * the install folder and SmartScreen prompt stay visible).
+   * the SmartScreen prompt stays visible; as an update it keeps the folder
+   * and the shortcuts).
    */
   const installDownloaded = async (file: string) => {
     if (process.platform === 'win32' && /\.exe$/i.test(file)) {
-      const child = spawn(file, [], { detached: true, stdio: 'ignore' });
+      // --updated: the installer then treats this as an update of the copy
+      // already installed -- the old uninstaller keeps the desktop and Start
+      // menu shortcuts (--keep-shortcuts) instead of deleting them and
+      // making new ones, which Windows put in the next free spot.
+      const child = spawn(file, ['--updated'], { detached: true, stdio: 'ignore' });
       child.unref();
     } else if (/\.dmg$/i.test(file)) {
       const error = await shell.openPath(file);

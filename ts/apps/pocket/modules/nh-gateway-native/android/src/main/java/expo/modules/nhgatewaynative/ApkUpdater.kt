@@ -95,6 +95,15 @@ object ApkUpdater {
     return target.absolutePath
   }
 
+  /**
+   * Deletes every APK left in cacheDir/updates by an earlier update. Called
+   * at start-up: it was either installed (this run is that version) or the
+   * install was cancelled (it is downloaded again when wanted).
+   */
+  fun cleanDownloads(context: Context) {
+    File(context.cacheDir, DIR).listFiles()?.forEach { it.deleteRecursively() }
+  }
+
   /** Whether Android lets this app open the installer (the "install unknown apps" switch). */
   fun canInstall(context: Context): Boolean =
     Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()

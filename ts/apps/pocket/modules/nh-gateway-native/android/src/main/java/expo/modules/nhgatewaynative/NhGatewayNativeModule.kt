@@ -38,6 +38,9 @@ class NhGatewayNativeModule : Module(), UdpHub.Listener, UsbSerialHub.Listener {
       appContext.reactContext?.let {
         NhFiles.init(it.applicationContext)
         UsbSerialHub.init(it.applicationContext)
+        // Installers left by an earlier in-app update.
+        val app = it.applicationContext
+        Thread { runCatching { ApkUpdater.cleanDownloads(app) } }.start()
       }
     }
     OnDestroy {

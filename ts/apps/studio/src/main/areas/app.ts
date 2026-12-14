@@ -137,6 +137,8 @@ export class AppService {
       },
       this.prefs_.updateChannel,
     );
+    // Installers from earlier updates are not needed once this version runs.
+    void this.updater.cleanDownloads();
     // A Studio left open for days would never hear of a release (it was checked at start-up only).
     this.updateTimer = setInterval(() => this.periodicUpdateCheck(), UPDATE_POLL_MS);
     this.updateTimer.unref?.();
