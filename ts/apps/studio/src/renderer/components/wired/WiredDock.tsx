@@ -9,7 +9,7 @@
 // the dock also holds the relay-to-server setting (menu + Apply) and, while
 // the board reads noisily on USB, the advice to go wireless.
 // With nothing plugged in, a small floating card holds the wired connection's
-// quick on/off switch (off by default).
+// quick on/off switch (off by default); it stays off the Settings page.
 import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Cable, ChevronRight, Unplug, Wifi } from 'lucide-react';
 import { portLabel, shortDeviceId, type WiredRecordingStopped, type WiredView } from '@nhgw/host';
@@ -26,7 +26,8 @@ const INSERT_HOLD_MS = 1100;
 const INSERT_MAX_MS = 4000;
 const LEAVE_MS = 260;
 
-export function WiredDock({ onOpen }: { onOpen: (uid: string, section?: string) => void }) {
+/** `quickCard`: show the floating quick card while nothing is plugged in (not on the Settings page). */
+export function WiredDock({ onOpen, quickCard = true }: { onOpen: (uid: string, section?: string) => void; quickCard?: boolean }) {
   const wired = useWired();
   const { api, exec } = useStudio();
   const wt = useWiredT();
@@ -107,7 +108,7 @@ export function WiredDock({ onOpen }: { onOpen: (uid: string, section?: string) 
 
   if (!shown) {
     // Nothing plugged in: the floating card with the quick on/off switch.
-    if (!wired?.supported) return stopDialog;
+    if (!wired?.supported || !quickCard) return stopDialog;
     return (
       <>
         {stopDialog}

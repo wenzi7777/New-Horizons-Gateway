@@ -255,7 +255,7 @@ export function App() {
           </main>
           {logOpen ? <OperationLog onClose={() => setLogOpen(false)} /> : null}
         </div>
-        <WiredDock onOpen={(uid, section) => navigate({ area: 'devices', uid, tab: 'settings', ...(section ? { section } : {}) })} />
+        <WiredDock quickCard={route.area !== 'settings'} onOpen={(uid, section) => navigate({ area: 'devices', uid, tab: 'settings', ...(section ? { section } : {}) })} />
       </div>
       <Toasts />
       {onboarding ? <Onboarding onDone={() => setOnboarding(false)} /> : null}

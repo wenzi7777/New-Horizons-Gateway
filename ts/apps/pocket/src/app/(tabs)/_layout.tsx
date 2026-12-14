@@ -1,3 +1,4 @@
+import { usePathname } from 'expo-router';
 import { BottomTabBar, Tabs } from 'expo-router/js-tabs';
 import { Film, Settings, Smartphone } from 'lucide-react-native';
 import { useState } from 'react';
@@ -13,6 +14,8 @@ export default function TabLayout() {
   const { t } = useI18n();
   // The tab bar's height: the idle wired marker floats just above it.
   const [barHeight, setBarHeight] = useState(0);
+  // The wired quick card belongs to the Devices tab only.
+  const onDevices = usePathname() === '/';
   return (
     <View style={{ flex: 1 }}>
       <Tabs
@@ -59,7 +62,7 @@ export default function TabLayout() {
           }}
         />
       </Tabs>
-      {barHeight > 0 ? <WiredQuickCard bottom={barHeight + 10} /> : null}
+      {barHeight > 0 && onDevices ? <WiredQuickCard bottom={barHeight + 10} /> : null}
     </View>
   );
 }
