@@ -18,6 +18,7 @@ import type {
 import type { StudioSettings } from '../../shared/contract';
 import { StartupSequence } from '../app/startup';
 import { StudioUpdater, type HttpGet } from '../app/updater';
+import { UsbDriverService, type RunResult } from '../app/usbDriver';
 import { writeZip, type ZipEntrySource } from '../zip';
 import type { AreaContext, AreaHandlers, AreaModule } from './registry';
 
@@ -41,6 +42,10 @@ export interface AppAreaDeps {
   http: HttpGet;
   /** Opens the dmg / runs the installer, then quits the app. */
   install(file: string): Promise<void>;
+  /** execFile without a shell (the USB driver check's PowerShell). */
+  run(file: string, args: string[], timeoutMs: number): Promise<RunResult>;
+  /** %SystemRoot%\System32\DriverStore\FileRepository. */
+  driverStoreDir: string;
   now?: () => number;
 }
 
@@ -103,6 +108,7 @@ export function shouldRecheckUpdate(phase: string, checkedAtMs: number | null, n
 export class AppService {
   private prefs_: AppPrefs;
   readonly updater: StudioUpdater;
+  readonly usbDriver: UsbDriverService;
   splash: StartupSequence | null = null;
   private updateTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -137,6 +143,15 @@ export class AppService {
       },
       this.prefs_.updateChannel,
     );
+    this.usbDriver = new UsbDriverService({
+      platform: deps.platform,
+      run: (file, args, timeoutMs) => deps.run(file, args, timeoutMs),
+      driverStoreDir: deps.driverStoreDir,
+      openExternal: (url) => deps.openExternal(url),
+      onChange: (state) => context.emit('usbDriver', state),
+      groups: () => (typeof process.getgroups === 'function' ? process.getgroups() : []),
+    });
+    this.usbDriver.start();
     // Installers from earlier updates are not needed once this version runs.
     void this.updater.cleanDownloads();
     // A Studio left open for days would never hear of a release (it was checked at start-up only).
@@ -154,6 +169,7 @@ export class AppService {
   stopUpdateChecks(): void {
     if (this.updateTimer !== null) clearInterval(this.updateTimer);
     this.updateTimer = null;
+    this.usbDriver.stop();
   }
 
   private get prefsPath(): string {
@@ -310,6 +326,9 @@ export class AppService {
       splashAnswer: (answer: SplashAnswer) => {
         if (['continue', 'retry', 'quit', 'install', 'later'].includes(answer)) this.splash?.answer(answer);
       },
+      usbDriverState: () => this.usbDriver.state,
+      refreshUsbDriver: () => this.usbDriver.refresh(),
+      openUsbDriverPage: () => this.usbDriver.openDownloadPage(),
     };
   }
 }

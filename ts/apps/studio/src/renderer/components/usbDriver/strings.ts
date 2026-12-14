@@ -1,0 +1,58 @@
+// Strings of the USB driver card (Settings → Devices) and its prompt.
+import { defineAreaStrings } from '../../areas/i18n';
+
+export const USB_DRIVER_STRINGS = defineAreaStrings(
+  {
+    title: 'USB driver',
+    copy: 'TIA-CTL v1.0.F and the GCU LTS boards connect by USB through a {name} chip, which needs a driver on Windows. v1.5.F and v2.0.F need none.',
+    builtIn: 'Built into this operating system; nothing to install.',
+    checking: 'Checking…',
+    installed: '{name} driver installed',
+    missing: '{name} driver not installed',
+    missingBoards: 'Until it is installed, these boards cannot connect by USB (they still work over Wi-Fi): {boards}.',
+    waiting: 'A {name} device without a driver is plugged in (it may be an NH board).',
+    howTo: 'On the download page, get “CP210x Universal Windows Driver”, unzip it, right-click silabser.inf and choose Install. Then unplug the board and plug it in again.',
+    openPage: 'Open download page',
+    recheck: 'Check again',
+    promptTitle: 'USB driver needed',
+    promptCopy: 'A {name} device is plugged in but Windows has no driver for it, so NH Studio cannot see it. NH boards with this chip: {boards}.',
+    later: 'Later',
+    linuxGroup: 'Your account is not in the “{group}” group, so NH Studio cannot open USB serial ports. Run the command below, then sign out and back in.',
+  },
+  {
+    title: 'USB ドライバー',
+    copy: 'TIA-CTL v1.0.F と GCU LTS ボードは {name} チップ経由で USB 接続するため、Windows ではドライバーが必要です。v1.5.F と v2.0.F は不要です。',
+    builtIn: 'この OS に内蔵されているため、インストールは不要です。',
+    checking: '確認中…',
+    installed: '{name} ドライバー：インストール済み',
+    missing: '{name} ドライバー：未インストール',
+    missingBoards: 'インストールするまで、次のボードは USB で接続できません(Wi-Fi では使えます):{boards}',
+    waiting: 'ドライバーのない {name} デバイスが接続されています(NH ボードの可能性があります)。',
+    howTo: 'ダウンロードページで「CP210x Universal Windows Driver」を入手して展開し、silabser.inf を右クリックして「インストール」を選んでください。その後、ボードを差し直してください。',
+    openPage: 'ダウンロードページを開く',
+    recheck: '再確認',
+    promptTitle: 'USB ドライバーが必要です',
+    promptCopy: '{name} デバイスが接続されていますが、Windows にドライバーがないため NH Studio から見えません。このチップを使う NH ボード:{boards}',
+    later: '後で',
+    linuxGroup: 'このアカウントは「{group}」グループに入っていないため、NH Studio は USB シリアルポートを開けません。下のコマンドを実行し、ログアウトしてから再ログインしてください。',
+  },
+  {
+    title: 'USB 驱动',
+    copy: 'TIA-CTL v1.0.F 和 GCU LTS 板子通过 {name} 芯片连接 USB,在 Windows 上需要驱动。v1.5.F 和 v2.0.F 不需要。',
+    builtIn: '此操作系统已内置，无需安装。',
+    checking: '检查中…',
+    installed: '{name} 驱动：已安装',
+    missing: '{name} 驱动：未安装',
+    missingBoards: '安装之前，以下板子无法通过 USB 有线连接(Wi-Fi 仍可使用):{boards}',
+    waiting: '插着一个没有驱动的 {name} 设备(可能是 NH 板子)。',
+    howTo: '在下载页面获取“CP210x Universal Windows Driver”,解压后右键 silabser.inf 选择“安装”。然后拔下板子重新插上。',
+    openPage: '打开下载页面',
+    recheck: '重新检查',
+    promptTitle: '需要 USB 驱动',
+    promptCopy: '插着一个 {name} 设备，但 Windows 没有它的驱动,NH Studio 看不到它。使用这颗芯片的 NH 板子:{boards}',
+    later: '稍后',
+    linuxGroup: '你的账户不在“{group}”组中,NH Studio 无法打开 USB 串口。请运行下面的命令，然后注销并重新登录。',
+  },
+);
+
+export type UsbDriverKey = keyof (typeof USB_DRIVER_STRINGS)['en'];

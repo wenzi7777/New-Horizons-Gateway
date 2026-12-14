@@ -6,7 +6,7 @@
 // closing the last window quits, after asking when devices are recording.
 // The renderer is sandboxed and reaches the host only through the preload's
 // window.nhStudio (ipc.ts).
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { join } from 'node:path';
 import { homedir, release as osRelease } from 'node:os';
 
@@ -453,6 +453,14 @@ function main(): void {
         return { status: response.status, text: () => response.text(), body: response.body };
       },
       install: async (file) => installDownloaded(file),
+      run: (file, args, timeoutMs) =>
+        new Promise((resolve) => {
+          execFile(file, args, { timeout: timeoutMs, windowsHide: true, maxBuffer: 1024 * 1024 }, (error, stdout, stderr) => {
+            const code = error ? (typeof (error as { code?: unknown }).code === 'number' ? ((error as { code: number }).code) : -1) : 0;
+            resolve({ code, stdout: String(stdout), stderr: String(stderr) });
+          });
+        }),
+      driverStoreDir: join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'DriverStore', 'FileRepository'),
     });
     for (const module of AREA_MODULES) areas.add(module);
     areas.attach(ipcMain);

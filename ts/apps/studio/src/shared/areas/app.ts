@@ -96,6 +96,24 @@ export interface ConnectionInfo {
   serviceError: string;
 }
 
+/** The CP210x USB-UART chip's driver and serial access (main/app/usbDriver.ts). */
+export interface UsbDriverState {
+  /** Only Windows lacks the driver; macOS / Linux carry it. */
+  needed: boolean;
+  installed: boolean;
+  /** The first look at the driver store is done. */
+  checked: boolean;
+  /** CP210x devices plugged in that have no driver (Device Manager's yellow mark). */
+  waitingDevices: number;
+  name: string;
+  /** Boards that cannot be wired without it. */
+  boards: string[];
+  /** Silicon Labs' download page (Studio does not ship the driver). */
+  pageUrl: string;
+  /** Linux: the serial group (dialout / uucp) this user is not in; '' when fine. */
+  linuxGroup: string;
+}
+
 export interface PruneResult {
   /** Recordings matched (dry run) or deleted. */
   count: number;
@@ -121,10 +139,15 @@ export interface AppAreaApi {
   pruneRecordings(olderThanDays: number, dryRun: boolean): PruneResult;
   splashState(): SplashState;
   splashAnswer(answer: SplashAnswer): void;
+  usbDriverState(): UsbDriverState;
+  /** Looks again (driver store, plugged-in devices). */
+  refreshUsbDriver(): UsbDriverState;
+  openUsbDriverPage(): void;
 }
 
 export interface AppAreaEvents {
   update: UpdateState;
   prefs: AppPrefs;
   splash: SplashState;
+  usbDriver: UsbDriverState;
 }

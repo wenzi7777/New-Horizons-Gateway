@@ -1,6 +1,6 @@
 // Browser-preview (mock) implementation of the "app" area: the same
 // methods as main/areas/app.ts, with canned behaviour.
-import type { AppInfo, AppPrefs, ConnectionInfo, UpdateState } from '../../../shared/areas/app';
+import type { AppInfo, AppPrefs, ConnectionInfo, UpdateState, UsbDriverState } from '../../../shared/areas/app';
 import type { AreaMock } from '../mockTypes';
 
 export const appMock: AreaMock = (emit) => {
@@ -37,6 +37,17 @@ export const appMock: AreaMock = (emit) => {
     serviceRunning: true,
     serviceError: '',
   };
+  // The preview shows the Windows case with the driver missing.
+  const usbDriver: UsbDriverState = {
+    needed: true,
+    installed: false,
+    checked: true,
+    waitingDevices: 0,
+    name: 'Silicon Labs CP210x',
+    boards: ['TIA-CTL v1.0.F', 'GCU v2.1 LTS', 'GCU v2.2C LTS', 'GCU v2.3D LTS'],
+    pageUrl: 'https://www.silabs.com/developer-tools/usb-to-uart-bridge-vcp-drivers',
+    linuxGroup: '',
+  };
   const setUpdate = (patch: Partial<UpdateState>) => {
     update = { ...update, ...patch };
     emit('update', update);
@@ -67,5 +78,8 @@ export const appMock: AreaMock = (emit) => {
     pruneRecordings: (days: number, dryRun: boolean) => ({ count: dryRun ? Math.max(0, 5 - Math.floor(days / 10)) : 0, bytes: 12_000_000, failed: 0 }),
     splashState: () => null,
     splashAnswer: () => undefined,
+    usbDriverState: () => usbDriver,
+    refreshUsbDriver: () => usbDriver,
+    openUsbDriverPage: () => undefined,
   };
 };

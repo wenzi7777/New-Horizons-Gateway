@@ -23,6 +23,9 @@ const METHODS: readonly (keyof AppAreaApi)[] = [
   'pruneRecordings',
   'splashState',
   'splashAnswer',
+  'usbDriverState',
+  'refreshUsbDriver',
+  'openUsbDriverPage',
 ];
 
 export function appApi(api: StudioApi): AppClient {

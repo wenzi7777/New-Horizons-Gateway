@@ -4,6 +4,7 @@
 
 import { TitleBarControls } from './components/TitleBarControls';
 import { Onboarding } from './components/Onboarding';
+import { UsbDriverPrompt } from './components/usbDriver/UsbDriver';
 import { UpdatePrompt } from './components/UpdatePrompt';
 import ReauthDialog from './areas/sync/ReauthDialog';
 import { appApi } from './areas/app/api';
@@ -259,6 +260,7 @@ export function App() {
       <Toasts />
       {onboarding ? <Onboarding onDone={() => setOnboarding(false)} /> : null}
       {!onboarding ? <UpdatePrompt /> : null}
+      {!onboarding ? <UsbDriverPrompt /> : null}
       {snapshot?.status.authRejected && !onboarding && !reauthLater ? <ReauthDialog onLater={() => setReauthLater(true)} /> : null}
     </div>
   );

@@ -44,6 +44,8 @@ function setup(overrides: Partial<AppAreaDeps> = {}) {
     saveDialog: async (name) => join(dir, name),
     http: async () => ({ status: 404, text: async () => '', body: null }),
     install: async () => undefined,
+    run: async () => ({ code: 0, stdout: '', stderr: '' }),
+    driverStoreDir: join(dir, 'no-driver-store'),
     now: () => now,
     ...overrides,
   };

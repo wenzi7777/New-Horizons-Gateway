@@ -13,6 +13,7 @@ import { useAreaT } from '../areas/i18n';
 import SyncSettingsSection from '../areas/sync/SettingsSection';
 import { AnimatedBrandMark, UAizuLogo } from '../components/BrandArt';
 import { Card, Disclosure, Facts, Field, Notice, OnOffApply, StatusDot, SwitchRow, useConfirm, NumberInput, Select, TextInput } from '../components/ui';
+import { UsbDriverCard } from '../components/usbDriver/UsbDriver';
 import { useWiredT } from '../components/wired/useWired';
 import { formatBytes, formatDateTime, formatTime, isValidServerUrl, isValidStudioId } from '../lib/format';
 import { LANGUAGE_NAMES, LOCALE_SETTINGS, type LocaleSetting } from '../lib/locale';
@@ -312,6 +313,7 @@ function DevicesSection({ st }: { st: ST }) {
         <p className="field-note">{settings.offerPolicy === 'managed' ? t('policyManagedCopy') : t('policyAllCopy')}</p>
       </Card>
       <WiredEnableCard />
+      <UsbDriverCard />
       <Card title={st('managedTitle')} copy={st('managedCopy')}>
         {devices.length === 0 ? <p className="muted">{st('noManaged')}</p> : null}
         <ul className="settings-rows">
