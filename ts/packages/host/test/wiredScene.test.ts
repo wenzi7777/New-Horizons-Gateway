@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { boardFamily, boardVersion, portLabel, shortDeviceId, wiredScene } from '../src/wiredScene';
+import { boardFamily, boardVersion, portLabel, shortDeviceId, WIRED_TILE_H, wiredScene, wiredTileLayout } from '../src/wiredScene';
 
 describe('wiredScene', () => {
   it('draws the real TIA-CTL boards and a generic one otherwise', () => {
@@ -36,5 +36,19 @@ describe('wiredScene', () => {
     expect(portLabel('/dev/cu.usbmodem1101')).toBe('usbmodem1101');
     expect(portLabel('/dev/ttyACM0')).toBe('ACM0');
     expect(portLabel('COM5')).toBe('COM5');
+  });
+});
+
+describe('wiredTileLayout', () => {
+  it('puts the text right of the board and is wide enough for the version', () => {
+    for (const model of ['TIA-CTL v2.0.F', 'TIA-CTL v1.0.F', 'GCU v2.3D LTS', null]) {
+      const tile = wiredTileLayout(model);
+      expect(tile.textX).toBeGreaterThan(tile.placed.right);
+      expect(tile.width).toBeGreaterThanOrEqual(tile.textX + 40);
+      expect(tile.placed.bottom).toBeLessThanOrEqual(WIRED_TILE_H);
+    }
+    // "v2.0.F" at 19 px needs ~70 units after the board.
+    const v20 = wiredTileLayout('TIA-CTL v2.0.F');
+    expect(v20.width - v20.textX).toBeGreaterThanOrEqual(70);
   });
 });

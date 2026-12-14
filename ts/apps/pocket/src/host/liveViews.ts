@@ -4,7 +4,7 @@
 // Desktop keeps the same in localStorage. Profiles are read from
 // <data>/profiles/, where server sync mirrors them (@nhgw/host SyncClient);
 // Pocket never edits them.
-import { parseProfileText, type HostFiles, type Profile } from '@nhgw/host';
+import { normalizeRangeChoice, parseProfileText, type HostFiles, type Profile, type RangeChoice } from '@nhgw/host';
 
 export type LiveViewMode = '3d' | '2d';
 
@@ -26,10 +26,14 @@ export interface LiveViews {
   view(uid: string): LiveViewState;
   setView(uid: string, patch: Partial<LiveViewState>): LiveViewState;
   profiles(): LiveProfileEntry[];
+  /** The colour range last chosen on any device's Live screen ("auto" by default). */
+  rangeChoice(): RangeChoice;
+  setRangeChoice(choice: RangeChoice): void;
   profile(name: string): Profile | null;
 }
 
 export const LIVE_VIEWS_PATH = '.pocket/live-views.json';
+export const LIVE_RANGE_PATH = '.pocket/live-range.json';
 const PROFILES_DIR = 'profiles';
 
 function clampDot(value: unknown): number {
@@ -72,7 +76,27 @@ export function createLiveViews(files: Pick<HostFiles, 'readText' | 'writeAtomic
     return views;
   };
   const cache = new Map<string, { text: string; profile: Profile | null }>();
+  let range: RangeChoice | null = null;
   return {
+    rangeChoice() {
+      if (range) return range;
+      try {
+        const text = files.readText(LIVE_RANGE_PATH);
+        range = normalizeRangeChoice(text ? (JSON.parse(text) as unknown) : null);
+      } catch {
+        range = 'auto';
+      }
+      return range;
+    },
+    setRangeChoice(choice) {
+      range = normalizeRangeChoice(choice);
+      try {
+        files.mkdirp('.pocket');
+        files.writeAtomic(LIVE_RANGE_PATH, JSON.stringify(range));
+      } catch {
+        // Kept for this run only.
+      }
+    },
     view: (uid) => load()[uidKey(uid)] ?? DEFAULT_LIVE_VIEW,
     setView(uid, patch) {
       const all = load();

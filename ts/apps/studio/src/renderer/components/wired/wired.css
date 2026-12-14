@@ -40,6 +40,8 @@
 .wired-dock-text { display: grid; min-width: 0; }
 .wired-dock-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wired-dock-meta { color: var(--text-muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wired-dock-ids { color: var(--text-muted); font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wired-dock-ids b { color: var(--text-dim); font-weight: 500; }
 .wired-dock-chevron { color: var(--text-dim); flex: none; }
 
 .wired-dock-chips { display: flex; gap: 6px; flex: none; }
@@ -171,15 +173,13 @@
 .wired-art-led.led-lost { fill: var(--danger); }
 
 /* dock tile */
-.wired-tile { width: 112px; height: 52px; flex: none; overflow: visible; }
+.wired-tile { height: 64px; width: auto; flex: none; overflow: visible; }
 .wired-tile-bg-top { stop-color: color-mix(in srgb, var(--accent) 16%, var(--panel-solid)); }
 .wired-tile-bg-bottom { stop-color: color-mix(in srgb, var(--accent) 5%, var(--panel-solid)); }
 .wired-tile-bg { stroke: color-mix(in srgb, var(--accent) 22%, var(--line)); stroke-width: 1; }
 .wired-tile .wired-art-cable { stroke-width: 3; }
-.wired-tile-family { fill: var(--text-muted); font-size: 9px; font-weight: 600; letter-spacing: 0.06em; }
-.wired-tile-version { fill: var(--text); font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
-.wired-tile-mono { fill: var(--text-muted); font-family: var(--font-mono, ui-monospace, monospace); font-size: 9px; }
-.wired-tile-key { fill: var(--text-dim); }
+.wired-tile-family { fill: var(--text-muted); font-size: 11px; font-weight: 600; letter-spacing: 0.04em; }
+.wired-tile-version { fill: var(--text); font-size: 19px; font-weight: 700; letter-spacing: -0.01em; }
 .wired-tile.phase-ready .wired-tile-version { fill: var(--accent); }
 
 /* plug-in scene */

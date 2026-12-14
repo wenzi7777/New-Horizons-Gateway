@@ -10,7 +10,7 @@
 // the board reads noisily on USB, the advice to go wireless.
 import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Cable, ChevronRight, Unplug, Wifi } from 'lucide-react';
-import type { WiredRecordingStopped, WiredView } from '@nhgw/host';
+import { portLabel, shortDeviceId, type WiredRecordingStopped, type WiredView } from '@nhgw/host';
 
 import { useStudio } from '../../state/studio';
 import { OnOffApply } from '../ui';
@@ -160,6 +160,21 @@ export function WiredDock({ onOpen }: { onOpen: (uid: string, section?: string) 
                 {phaseText}
                 {device ? ` · ${wt('firmwareLabel')} ${device.firmware}` : ''}
               </span>
+              {device || view.port ? (
+                <span className="wired-dock-ids">
+                  {device ? (
+                    <>
+                      <b>ID</b> {shortDeviceId(device.uid)}
+                    </>
+                  ) : null}
+                  {device && view.port ? '  ·  ' : null}
+                  {view.port ? (
+                    <>
+                      <b>USB</b> {portLabel(view.port.name)}
+                    </>
+                  ) : null}
+                </span>
+              ) : null}
             </span>
             {device ? <ChevronRight className="wired-dock-chevron" size={16} aria-hidden="true" /> : null}
           </button>

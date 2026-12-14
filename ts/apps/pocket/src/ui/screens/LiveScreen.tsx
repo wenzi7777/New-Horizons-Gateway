@@ -1,7 +1,10 @@
 import { Stack, useIsFocused } from 'expo-router';
 import {
+  autoRangeOf,
   computeCop,
   computePointsCop,
+  frameMaxOf,
+  initialAutoRange,
   interpolateGrid,
   liveReadingMode,
   magCardText,
@@ -10,13 +13,14 @@ import {
   mirrorProfileSensors,
   profilePoints,
   readingModeText,
+  stepAutoRange,
   transformGrid,
   transformPinLabels,
   type MagnetometerView,
   type VrefView,
 } from '@nhgw/host';
 import { Activity, Check } from 'lucide-react-native';
-import { memo, useCallback, useEffect, useMemo, useState, type ComponentProps } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import { ActivityIndicator, Pressable, Text, useWindowDimensions, View } from 'react-native';
 
 import { getLiveViews } from '../../host';
@@ -30,7 +34,7 @@ import { Surface3D } from '../components/Surface3D';
 import { formatDuration, formatValue, frameStats } from '../format';
 import { useI18n } from '../i18n';
 import { useFeed, useFeedFrame, useLiveFeed, noteRender, renderFps, type LiveFeed } from '../liveFeed';
-import { RANGE_PRESETS, type PressureRange } from '../pressureColor';
+import { DEFAULT_RANGE, RANGE_PRESETS, type PressureRange } from '../pressureColor';
 import { sameData } from '../shareData';
 import { useStoreSelector } from '../store';
 import { useAfterTransition } from '../useAfterTransition';
@@ -321,6 +325,58 @@ const RecordCard = memo(function RecordCard({ uid, recState, online }: { uid: st
   );
 });
 
+type RangeSelection = number | 'auto';
+
+const sameRange = (a: PressureRange, b: PressureRange) => a.min === b.min && a.max === b.max;
+
+/**
+ * The colour range: "auto" (the default) follows the frame's largest value
+ * (@nhgw/host autoRange), read from feed.latest a few times a second, so
+ * the screen re-renders only when the range itself changes. The last choice
+ * is kept (.pocket/live-range.json) for every device's Live screen.
+ */
+function useLiveRange(feed: LiveFeed, vref: Pick<VrefView, 'mv' | 'mode'> | null, enabled: boolean) {
+  const liveViews = getLiveViews();
+  const [choice, setChoiceState] = useState<RangeSelection>(() => {
+    const saved = liveViews.rangeChoice();
+    if (saved === 'auto') return 'auto';
+    const index = RANGE_PRESETS.findIndex((p) => sameRange(p, saved));
+    return index >= 0 ? index : 'auto';
+  });
+  const [range, setRange] = useState<PressureRange>(() => (typeof choice === 'number' ? (RANGE_PRESETS[choice] ?? DEFAULT_RANGE) : autoRangeOf(initialAutoRange('mV'))));
+  const vrefRef = useRef(vref);
+  vrefRef.current = vref;
+  const autoState = useRef(initialAutoRange('mV'));
+  useEffect(() => {
+    if (typeof choice === 'number') {
+      const preset = RANGE_PRESETS[choice] ?? DEFAULT_RANGE;
+      setRange((r) => (sameRange(r, preset) ? r : preset));
+      return undefined;
+    }
+    if (!enabled) return undefined;
+    const tick = () => {
+      const frame = feed.latest;
+      if (!frame) return;
+      const unit = liveReadingMode(frame, vrefRef.current).unit;
+      autoState.current = stepAutoRange(autoState.current, frameMaxOf(frame.values), unit, Date.now());
+      const next = autoRangeOf(autoState.current);
+      setRange((r) => (sameRange(r, next) ? r : next));
+    };
+    tick();
+    const timer = setInterval(tick, 250);
+    return () => clearInterval(timer);
+  }, [choice, feed, enabled]);
+  const setChoice = useCallback(
+    (next: RangeSelection) => {
+      if (next === 'auto') autoState.current = initialAutoRange('mV');
+      liveViews.setRangeChoice(next === 'auto' ? 'auto' : (RANGE_PRESETS[next] ?? DEFAULT_RANGE));
+      setChoiceState(next);
+    },
+    [liveViews],
+  );
+  return { range, choice, setChoice };
+}
+
 export function LiveScreen({ uid }: { uid: string }) {
   const theme = useTheme();
   const { t } = useI18n();
@@ -347,8 +403,7 @@ export function LiveScreen({ uid }: { uid: string }) {
   const shown = useAfterTransition();
   // The screen re-renders for a new matrix shape only; the parts below read the frames.
   const shape = useFeed(feed, STATS_HZ, frameShape, sameData);
-  const [rangeIndex, setRangeIndex] = useState(0);
-  const range = RANGE_PRESETS[rangeIndex] ?? RANGE_PRESETS[0]!;
+  const { range, choice: rangeChoice, setChoice: setRangeChoice } = useLiveRange(feed, device?.vref ?? null, focused);
   const { height } = useWindowDimensions();
   const recState = device?.recording ?? { enabled: false, finishing: false };
 
@@ -496,10 +551,14 @@ export function LiveScreen({ uid }: { uid: string }) {
         <Caption>{t('liveRange')}</Caption>
         <SegmentedControl
           accessibilityLabel={t('liveRange')}
-          options={RANGE_PRESETS.map((r, i) => ({ value: i, label: `${r.min}–${r.max}` }))}
-          value={rangeIndex}
-          onChange={setRangeIndex}
+          options={[
+            { value: 'auto' as RangeSelection, label: t('liveRangeAuto') },
+            ...RANGE_PRESETS.map((r, i): { value: RangeSelection; label: string } => ({ value: i, label: `${r.min}–${r.max}` })),
+          ]}
+          value={rangeChoice}
+          onChange={setRangeChoice}
         />
+        {rangeChoice === 'auto' ? <Caption>{`${range.min}–${range.max}`}</Caption> : null}
       </Card>
 
       <RecordCard uid={uid} recState={recState} online={Boolean(device?.online)} />

@@ -9,7 +9,9 @@ export type PressureRange = { min: number; max: number };
 
 /** The Desktop Visualization's default range and its presets (VisualizationPage.tsx). */
 export const DEFAULT_RANGE: PressureRange = { min: 300, max: 3150 };
-export const RANGE_PRESETS: readonly PressureRange[] = [DEFAULT_RANGE, { min: 300, max: 4990 }];
+/** 0–1500: conductance (µS) values are low, and start at 0 with no touch. */
+export const LOW_RANGE: PressureRange = { min: 0, max: 1500 };
+export const RANGE_PRESETS: readonly PressureRange[] = [DEFAULT_RANGE, { min: 300, max: 4990 }, LOW_RANGE];
 
 export function valueRatio(value: number, range: PressureRange): number {
   const span = Math.max(range.max - range.min, 1);

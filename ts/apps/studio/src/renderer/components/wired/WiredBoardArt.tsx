@@ -3,15 +3,15 @@
 // shared with NH Pocket (wiredSceneLayout / wiredTileLayout).
 //
 // WiredTile: the dock's icon, an app-icon-like tile with the board, its cable
-// and status LEDs, and the details written onto it (board version, device ID,
-// port).
+// and status LEDs, and the family and board version written large onto it
+// (the device ID and port are in the dock's text, where they can be read).
 // WiredInsertScene: the plug-in animation. The board settles in, the USB-C
 // plug drops into the board's real port, a spark where it seats, the status
 // LEDs blink white like the real ones while the device answers, then turn
 // green; the check pops and the labels draw in, each joined to its part.
 import { useId } from 'react';
 import type { PlacedWiredScene, WiredPlugGeometry, WiredView } from '@nhgw/host';
-import { portLabel, shortDeviceId, WIRED_SCENE_H, WIRED_SCENE_W, wiredSceneLayout, wiredTileLayout } from '@nhgw/host';
+import { portLabel, shortDeviceId, WIRED_SCENE_H, WIRED_SCENE_W, WIRED_TILE_H, wiredSceneLayout, wiredTileLayout } from '@nhgw/host';
 
 import { BoardDrawing } from '../callout/BoardDrawing';
 import '../callout/callout.css';
@@ -52,10 +52,10 @@ function Plug({ plug, className }: { plug: WiredPlugGeometry; className?: string
   );
 }
 
-/** The dock's icon: board, cable, LEDs, and the details written on the tile. */
+/** The dock's icon: board, cable, LEDs, and the board family and version written on the tile. */
 export function WiredTile({ view }: { view: WiredView }) {
   const gradient = useId();
-  const { placed, plug, textX } = wiredTileLayout(view.device?.model);
+  const { placed, plug, textX, width } = wiredTileLayout(view.device?.model);
   const { scene } = placed;
   const version = scene.version || scene.family || '';
   const id = shortDeviceId(view.device?.uid);
@@ -63,7 +63,8 @@ export function WiredTile({ view }: { view: WiredView }) {
   return (
     <svg
       className={`wired-tile phase-${view.phase}`}
-      viewBox="0 0 156 72"
+      viewBox={`0 0 ${width} ${WIRED_TILE_H}`}
+      style={{ aspectRatio: `${width} / ${WIRED_TILE_H}` }}
       role="img"
       aria-label={[scene.family, version, id, port].filter(Boolean).join(' · ')}
     >
@@ -73,29 +74,17 @@ export function WiredTile({ view }: { view: WiredView }) {
           <stop offset="1" className="wired-tile-bg-bottom" />
         </linearGradient>
       </defs>
-      <rect className="wired-tile-bg" x={0.5} y={0.5} width={155} height={71} rx={16} fill={`url(#${gradient})`} />
+      <rect className="wired-tile-bg" x={0.5} y={0.5} width={width - 1} height={WIRED_TILE_H - 1} rx={16} fill={`url(#${gradient})`} />
       <Board placed={placed} led={ledState(view)} />
       <Plug plug={plug} className="wired-tile-plug" />
-      {scene.family ? (
-        <text className="wired-tile-family" x={textX} y={22}>
+      {scene.family && scene.version ? (
+        <text className="wired-tile-family" x={textX} y={31}>
           {scene.family}
         </text>
       ) : null}
-      <text className="wired-tile-version" x={textX} y={38}>
+      <text className="wired-tile-version" x={textX} y={scene.family && scene.version ? 52 : 43}>
         {version}
       </text>
-      {id ? (
-        <text className="wired-tile-mono" x={textX} y={52}>
-          <tspan className="wired-tile-key">ID </tspan>
-          {id}
-        </text>
-      ) : null}
-      {port ? (
-        <text className="wired-tile-mono" x={textX} y={64}>
-          <tspan className="wired-tile-key">USB </tspan>
-          {port.length > 11 ? `${port.slice(0, 10)}…` : port}
-        </text>
-      ) : null}
     </svg>
   );
 }

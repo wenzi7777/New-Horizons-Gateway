@@ -9,7 +9,7 @@ import { useRouter } from 'expo-router';
 import { AlertTriangle, Cable, ChevronRight, Unplug } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Animated, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import type { WiredView } from '@nhgw/host';
+import { portLabel, shortDeviceId, type WiredView } from '@nhgw/host';
 
 import { useStore } from '../store';
 import { useTheme } from '../theme';
@@ -112,7 +112,7 @@ export function WiredDock() {
             onPress={() => device && router.push({ pathname: '/device/[uid]', params: { uid: device.uid } })}
             style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}
           >
-            <WiredTile view={view} width={96} />
+            <WiredTile view={view} height={60} />
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text numberOfLines={1} style={{ color: colors.text, fontSize: 15, fontWeight: '600' }}>
                 {name}
@@ -122,6 +122,11 @@ export function WiredDock() {
                 {view.phase === 'ready' ? ` · ${view.streaming ? wt('streaming') : wt('notStreaming')}` : ''}
                 {device ? ` · ${view.forward ? wt('forwardOn') : wt('forwardOff')}` : ''}
               </Text>
+              {device || view.port ? (
+                <Text numberOfLines={1} style={{ color: colors.textMuted, fontSize: 12, fontFamily: 'monospace' }}>
+                  {[device ? `ID ${shortDeviceId(device.uid)}` : '', view.port ? `USB ${portLabel(view.port.name)}` : ''].filter(Boolean).join('  ·  ')}
+                </Text>
+              ) : null}
             </View>
             {view.phase === 'error' ? null : (
               <Pressable

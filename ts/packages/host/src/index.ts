@@ -15,6 +15,7 @@ export * from './visualization';
 export * from './imu';
 export * from './magCalibration';
 export * from './readingMode';
+export * from './autoRange';
 export * from './boardPins';
 export * from './rfbLayout';
 export * from './boardArt';

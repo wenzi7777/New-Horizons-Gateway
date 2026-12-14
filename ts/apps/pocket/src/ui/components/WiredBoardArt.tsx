@@ -14,9 +14,9 @@
 // the native driver.
 import { useEffect, useRef, useState } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
-import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, Polyline, Rect, Stop, Text as SvgText, TSpan } from 'react-native-svg';
+import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, Polyline, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import type { PlacedWiredScene, WiredPlugGeometry, WiredView } from '@nhgw/host';
-import { portLabel, shortDeviceId, WIRED_SCENE_H, WIRED_SCENE_W, wiredSceneLayout, wiredTileLayout } from '@nhgw/host';
+import { WIRED_SCENE_H, WIRED_SCENE_W, WIRED_TILE_H, wiredSceneLayout, wiredTileLayout } from '@nhgw/host';
 
 import { useTheme } from '../theme';
 import { BoardDrawingNative } from './CalloutDiagram';
@@ -68,49 +68,35 @@ function Plug({ plug }: { plug: WiredPlugGeometry }) {
   );
 }
 
-/** The dock's icon: board, cable, LEDs, and the details written on the tile. */
-export function WiredTile({ view, width = 112 }: { view: WiredView; width?: number }) {
+/** The dock's icon: board, cable, LEDs, and the board family and version written on the tile; `height` dp high. */
+export function WiredTile({ view, height = 60 }: { view: WiredView; height?: number }) {
   const theme = useTheme();
   const { colors } = theme;
-  const { placed, plug, textX } = wiredTileLayout(view.device?.model);
+  const { placed, plug, textX, width } = wiredTileLayout(view.device?.model);
   const { scene } = placed;
   const led = useLedColor(ledState(view), theme.reduceMotion);
   const version = scene.version || scene.family || '';
-  const id = shortDeviceId(view.device?.uid);
-  const port = portLabel(view.port?.name);
-  const mono = 'monospace';
+  const both = Boolean(scene.family && scene.version);
   return (
-    <Svg width={width} height={(width * 72) / 156} viewBox="0 0 156 72">
+    <Svg width={(height * width) / WIRED_TILE_H} height={height} viewBox={`0 0 ${width} ${WIRED_TILE_H}`}>
       <Defs>
         <LinearGradient id="wiredTileBg" x1="0" y1="0" x2="0" y2="1">
           <Stop offset="0" stopColor={colors.accent} stopOpacity={0.16} />
           <Stop offset="1" stopColor={colors.accent} stopOpacity={0.05} />
         </LinearGradient>
       </Defs>
-      <Rect x={0.5} y={0.5} width={155} height={71} rx={16} fill={colors.panelSolid} />
-      <Rect x={0.5} y={0.5} width={155} height={71} rx={16} fill="url(#wiredTileBg)" stroke={colors.line} strokeWidth={1} />
+      <Rect x={0.5} y={0.5} width={width - 1} height={WIRED_TILE_H - 1} rx={16} fill={colors.panelSolid} />
+      <Rect x={0.5} y={0.5} width={width - 1} height={WIRED_TILE_H - 1} rx={16} fill="url(#wiredTileBg)" stroke={colors.line} strokeWidth={1} />
       <Board placed={placed} led={led} />
       <Plug plug={plug} />
-      {scene.family ? (
-        <SvgText x={textX} y={22} fill={colors.textMuted} fontSize={9} fontWeight="600" letterSpacing={0.5}>
+      {both ? (
+        <SvgText x={textX} y={31} fill={colors.textMuted} fontSize={11} fontWeight="600" letterSpacing={0.4}>
           {scene.family}
         </SvgText>
       ) : null}
-      <SvgText x={textX} y={38} fill={view.phase === 'ready' ? colors.accent : colors.text} fontSize={15} fontWeight="700">
+      <SvgText x={textX} y={both ? 52 : 43} fill={view.phase === 'ready' ? colors.accent : colors.text} fontSize={19} fontWeight="700">
         {version}
       </SvgText>
-      {id ? (
-        <SvgText x={textX} y={52} fill={colors.textMuted} fontSize={9} fontFamily={mono}>
-          <TSpan fill={colors.textDim}>ID </TSpan>
-          {id}
-        </SvgText>
-      ) : null}
-      {port ? (
-        <SvgText x={textX} y={64} fill={colors.textMuted} fontSize={9} fontFamily={mono}>
-          <TSpan fill={colors.textDim}>USB </TSpan>
-          {port.length > 11 ? `${port.slice(0, 10)}…` : port}
-        </SvgText>
-      ) : null}
     </Svg>
   );
 }

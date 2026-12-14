@@ -27,7 +27,7 @@ describe('pressure colour scale (ported from the Desktop)', () => {
 
   it('uses the Desktop Visualization range presets', () => {
     expect(DEFAULT_RANGE).toEqual({ min: 300, max: 3150 });
-    expect(RANGE_PRESETS).toEqual([{ min: 300, max: 3150 }, { min: 300, max: 4990 }]);
+    expect(RANGE_PRESETS).toEqual([{ min: 300, max: 3150 }, { min: 300, max: 4990 }, { min: 0, max: 1500 }]);
     expect(colorForValue(0, DEFAULT_RANGE)).toBe(colorForValue(300, DEFAULT_RANGE));
     expect(colorForValue(9999, DEFAULT_RANGE)).toMatch(/^#[0-9a-f]{6}$/);
   });

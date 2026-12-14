@@ -230,13 +230,25 @@ export function wiredSceneLayout(hardwareModel: string | null | undefined, uid: 
   };
 }
 
-/** The dock tile (156 x 72): the board at the left, the details written to its right. */
-export function wiredTileLayout(hardwareModel: string | null | undefined): { placed: PlacedWiredScene; plug: WiredPlugGeometry; textX: number } {
+/** The dock tile's height (SVG units); its width comes with the layout. */
+export const WIRED_TILE_H = 72;
+
+/**
+ * The dock tile: the board at the left, the family and the board version
+ * written large to its right. Drawn about 1:1 (the dock shows it ~60 px
+ * high), so the text stays readable; the device ID and port go in the
+ * dock's own text line, not on the tile. `width` fits the version.
+ */
+export function wiredTileLayout(hardwareModel: string | null | undefined): { placed: PlacedWiredScene; plug: WiredPlugGeometry; textX: number; width: number } {
   const scene = wiredScene(hardwareModel);
-  const placed = placeWiredScene(scene, 12, 18, 46);
+  const placed = placeWiredScene(scene, 10, 16, 48);
+  const textX = Math.max(placed.right, placed.usbX + placed.usbW / 2) + 9;
+  // ~0.62 em a character at the version's 19 px bold, the family's 11 px.
+  const textW = Math.max((scene.version || scene.family).length * 19 * 0.62, scene.family.length * 11 * 0.72);
   return {
     placed,
     plug: wiredPlug(placed, { x: Math.max(6, placed.usbX - 10), y: -2 }),
-    textX: Math.max(placed.right, placed.usbX + placed.usbW / 2) + 10,
+    textX,
+    width: Math.round(Math.max(textX + 40, textX + textW + 12)),
   };
 }

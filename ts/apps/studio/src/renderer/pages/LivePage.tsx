@@ -3,9 +3,13 @@
 // heatmap toggle, sensor-layout profile, row/column mirror, dot size, and
 // the Desktop's stats (samples, device and render FPS, max P, COP). Range
 // presets and "Show COP" apply to every card.
+//
+// Range: "Auto" (the default) follows the largest value on the page
+// (@nhgw/host autoRange), stepped a few times a second. The last choice is
+// kept (localStorage) for the next time.
 
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { ImuHistory, liveReadingMode, magCardText, magnetometerCardView, matrixPinLabels, profilePoints, readingModeText } from '@nhgw/host';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { autoRangeOf, frameMaxOf, ImuHistory, initialAutoRange, liveReadingMode, normalizeRangeChoice, stepAutoRange, type RangeChoice, type RangeUnit, magCardText, magnetometerCardView, matrixPinLabels, profilePoints, readingModeText } from '@nhgw/host';
 import { Circle, Square, X } from 'lucide-react';
 
 import type { DeviceView } from '../../shared/contract';
@@ -27,19 +31,67 @@ const Surface3D = lazy(() => import('../components/Surface3D'));
 
 type Props = { route: Extract<Route, { area: 'live' }>; navigate: (route: Route) => void };
 
+const RANGE_STORAGE_KEY = 'nhstudio.live.range.v1';
+
+function loadRangeChoice(): RangeChoice {
+  try {
+    return normalizeRangeChoice(JSON.parse(window.localStorage.getItem(RANGE_STORAGE_KEY) ?? 'null'));
+  } catch {
+    return 'auto';
+  }
+}
+
+function saveRangeChoice(choice: RangeChoice): void {
+  try {
+    window.localStorage.setItem(RANGE_STORAGE_KEY, JSON.stringify(choice));
+  } catch {
+    // Kept for this run only.
+  }
+}
+
 export default function LivePage({ route, navigate }: Props) {
   const { t, snapshot } = useStudio();
   const devices = snapshot?.devices ?? [];
   // Default: the first online devices with a matrix, when nothing is chosen.
   const chosen = route.uids.length ? route.uids : devices.filter((d) => d.online && d.matrix).slice(0, 2).map((d) => d.uid);
   const selected = chosen.map((uid) => devices.find((d) => d.uid === uid)).filter((d): d is DeviceView => Boolean(d));
-  const [range, setRange] = useState<PressureRange>(DEFAULT_RANGE);
-  const [custom, setCustom] = useState(false);
-  const [draft, setDraft] = useState({ min: String(DEFAULT_RANGE.min), max: String(DEFAULT_RANGE.max) });
+  const [saved] = useState(loadRangeChoice);
+  const [range, setRange] = useState<PressureRange>(() => (saved === 'auto' ? autoRangeOf(initialAutoRange('mV')) : saved));
+  const [custom, setCustom] = useState(() => saved !== 'auto' && presetIndexForRange(saved) < 0);
+  const [draft, setDraft] = useState(() => (saved === 'auto' ? { min: String(DEFAULT_RANGE.min), max: String(DEFAULT_RANGE.max) } : { min: String(saved.min), max: String(saved.max) }));
   const lt = useAreaT(LIVE_STRINGS);
   const [showCop, setShowCop] = useState(true);
   const [no3d, setNo3d] = useState(false);
-  const presetIndex = custom ? -1 : presetIndexForRange(range);
+  const [auto, setAuto] = useState(saved === 'auto');
+  const presetIndex = custom || auto ? -1 : presetIndexForRange(range);
+  // Each card reports its frame's largest value and unit (a ref: no re-render per frame).
+  const peaks = useRef(new Map<string, { max: number | null; unit: RangeUnit }>());
+  const onPeak = useCallback((uid: string, max: number | null, unit: RangeUnit) => {
+    peaks.current.set(uid, { max, unit });
+  }, []);
+  const autoState = useRef(initialAutoRange('mV'));
+  const chosenKey = chosen.join(',');
+  // The last choice, for the next time (auto's moving range is not saved).
+  const savedKey = auto ? 'auto' : `${range.min}-${range.max}`;
+  useEffect(() => {
+    saveRangeChoice(auto ? 'auto' : range);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [savedKey]);
+  useEffect(() => {
+    if (!auto) return;
+    const tick = () => {
+      const shown = chosenKey.split(',').map((uid) => peaks.current.get(uid)).filter((p): p is { max: number | null; unit: RangeUnit } => Boolean(p));
+      if (!shown.length) return;
+      const unit: RangeUnit = shown.some((p) => p.unit === 'uS') ? 'uS' : 'mV';
+      const max = frameMaxOf(shown.map((p) => p.max).filter((v): v is number => v !== null));
+      autoState.current = stepAutoRange(autoState.current, max, unit, Date.now());
+      const next = autoRangeOf(autoState.current);
+      setRange((r) => (r.min === next.min && r.max === next.max ? r : next));
+    };
+    tick();
+    const timer = setInterval(tick, 250);
+    return () => clearInterval(timer);
+  }, [auto, chosenKey]);
 
   useEffect(() => {
     if (!custom) return;
@@ -73,19 +125,28 @@ export default function LivePage({ route, navigate }: Props) {
             {(id) => (
               <Select
                 id={id}
-                value={presetIndex >= 0 ? String(presetIndex) : 'custom'}
+                value={auto ? 'auto' : presetIndex >= 0 ? String(presetIndex) : 'custom'}
                 onChange={(e) => {
                   if (e.target.value === 'custom') {
+                    setAuto(false);
                     setCustom(true);
                     setDraft({ min: String(range.min), max: String(range.max) });
                     return;
                   }
                   setCustom(false);
+                  if (e.target.value === 'auto') {
+                    autoState.current = initialAutoRange('mV');
+                    setAuto(true);
+                    return;
+                  }
+                  setAuto(false);
                   setRange(RANGE_PRESETS[Number(e.target.value)] ?? DEFAULT_RANGE);
                 }}
               >
+                <option value="auto">{auto ? t('rangeAuto', { min: String(range.min), max: String(range.max) }) : t('rangeAutoIdle')}</option>
                 <option value="0">{t('rangeStandard')}</option>
                 <option value="1">{t('rangeFull')}</option>
+                <option value="2">{t('rangeLow')}</option>
                 <option value="custom">{t('rangeCustom')}</option>
               </Select>
             )}
@@ -119,6 +180,7 @@ export default function LivePage({ route, navigate }: Props) {
               showCop={showCop}
               no3d={no3d}
               onUnavailable3d={() => setNo3d(true)}
+              onPeak={onPeak}
               onRemove={() => setSelection(chosen.filter((u) => u !== d.uid))}
             />
           ))}
@@ -130,7 +192,23 @@ export default function LivePage({ route, navigate }: Props) {
 
 type CardView = { mode: '3d' | '2d'; rowMirror: boolean; colMirror: boolean; transpose: boolean; dotSize: number };
 
-function LivePanel({ device, range, showCop, no3d, onRemove, onUnavailable3d }: { device: DeviceView; range: PressureRange; showCop: boolean; no3d: boolean; onRemove: () => void; onUnavailable3d: () => void }) {
+function LivePanel({
+  device,
+  range,
+  showCop,
+  no3d,
+  onRemove,
+  onUnavailable3d,
+  onPeak,
+}: {
+  device: DeviceView;
+  range: PressureRange;
+  showCop: boolean;
+  no3d: boolean;
+  onRemove: () => void;
+  onUnavailable3d: () => void;
+  onPeak: (uid: string, max: number | null, unit: RangeUnit) => void;
+}) {
   const { t, exec, api } = useStudio();
   const lt = useAreaT(LIVE_STRINGS);
   const frame = useLiveFrame(device.online && device.matrix ? device.uid : null);
@@ -208,7 +286,11 @@ function LivePanel({ device, range, showCop, no3d, onRemove, onUnavailable3d }: 
   const text = (key: string) => lt(key as Parameters<typeof lt>[0]);
   // How the values are read (ADC mV / conductance, manual or smart Vref):
   // the frame's own range wins, so smart Vref's Vref is live.
-  const readingText = readingModeText(liveReadingMode(frame, device.vref), text);
+  const reading = liveReadingMode(frame, device.vref);
+  const readingText = readingModeText(reading, text);
+  useEffect(() => {
+    if (frame) onPeak(device.uid, frameMaxOf(frame.values), reading.unit);
+  }, [frame, device.uid, reading.unit, onPeak]);
   // Off / waiting for the IMU / not calibrated, rather than "no magnetometer".
   const magStatus = magCardText(magnetometerCardView(device.magnetometer, imu.current.has('mag'), Date.now()), text);
   const badge = !device.online ? 'offline' : frame ? 'live' : 'waiting';

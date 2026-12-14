@@ -167,7 +167,8 @@ describe('pressureColor (Desktop lib/pressureColor.ts)', () => {
     expect(cssColorForValue(300, DEFAULT_RANGE)).toBe('hsl(154deg 58% 78%)');
     expect(cssColorForValue(3150, DEFAULT_RANGE)).toBe('hsl(46deg 58% 48%)');
     expect(valueRatio(10_000, DEFAULT_RANGE)).toBe(1);
-    expect(RANGE_PRESETS).toEqual([{ min: 300, max: 3150 }, { min: 300, max: 4990 }]);
+    expect(RANGE_PRESETS).toEqual([{ min: 300, max: 3150 }, { min: 300, max: 4990 }, { min: 0, max: 1500 }]);
+    expect(presetIndexForRange({ min: 0, max: 1500 })).toBe(2);
     expect(presetIndexForRange({ min: 300, max: 4990 })).toBe(1);
     expect(presetIndexForRange({ min: 0, max: 100 })).toBe(-1);
     for (const c of rgbForValue(1500, DEFAULT_RANGE)) expect(c).toBeGreaterThanOrEqual(0);
