@@ -1,62 +1,32 @@
 {
-  "version": "v2.23.0",
-  "notes_url": "https://raw.githubusercontent.com/wenzi7777/New-Horizons-Gateway/studio-v2.23.0/releases/notes/studio-v2.23.0.md",
-  "released_at": "2026-12-15T10:40:47.048Z",
+  "version": "v2.23.1",
+  "notes_url": "https://raw.githubusercontent.com/wenzi7777/New-Horizons-Gateway/studio-v2.23.1/releases/notes/studio-v2.23.1.md",
+  "released_at": "2026-12-15T10:41:41.657Z",
   "assets": {
     "darwin-arm64": {
-      "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.23.0/nh-studio-headless-darwin-arm64",
-      "sha256": "3163531f778fa925a3a0ee40e1c3dcca4eabaec8dbd68762f67bf6470c1dbf9e",
-      "size": 111916800,
-      "virustotal": {
-        "url": "https://www.virustotal.com/gui/file/3163531f778fa925a3a0ee40e1c3dcca4eabaec8dbd68762f67bf6470c1dbf9e",
-        "malicious": 0,
-        "suspicious": 0,
-        "scanned_at": "2026-12-15T10:24:39.171Z"
-      }
+      "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.23.1/nh-studio-headless-darwin-arm64",
+      "sha256": "c029afb06726ebfa7de6f2710ce0608ec4d6f227308c59e8234deb88cf827b27",
+      "size": 111916800
     },
     "darwin-x64": {
-      "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.23.0/nh-studio-headless-darwin-x64",
-      "sha256": "8be26cdc9b55bc3e0ee84772ef16115e07de0bd71e00993a41cb248bafe83f03",
-      "size": 114395408,
-      "virustotal": {
-        "url": "https://www.virustotal.com/gui/file/8be26cdc9b55bc3e0ee84772ef16115e07de0bd71e00993a41cb248bafe83f03",
-        "malicious": 0,
-        "suspicious": 0,
-        "scanned_at": "2026-12-15T10:29:00.496Z"
-      }
+      "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.23.1/nh-studio-headless-darwin-x64",
+      "sha256": "4fccf6656eb677f4437732ce1c38ad11c42ed821b28666fa6faab83ed8ca1a5b",
+      "size": 114395408
     },
     "win32-x64": {
-      "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.23.0/nh-studio-headless-win32-x64.exe",
-      "sha256": "0537e0935d86ba8a890a9fe0dbdb32d72d894a410c006f45f4b9d783b0df02ff",
-      "size": 86409728,
-      "virustotal": {
-        "url": "https://www.virustotal.com/gui/file/0537e0935d86ba8a890a9fe0dbdb32d72d894a410c006f45f4b9d783b0df02ff",
-        "malicious": 0,
-        "suspicious": 0,
-        "scanned_at": "2026-12-15T10:40:04.097Z"
-      }
+      "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.23.1/nh-studio-headless-win32-x64.exe",
+      "sha256": "543bbb1bcac26105737608c70c503aa7e6e34ce111e37647b4a7c8c07def64d3",
+      "size": 86409728
     },
     "linux-x64": {
-      "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.23.0/nh-studio-headless-linux-x64",
-      "sha256": "9feba5ac7b435447b2b29aa8485638a7ef712824f2c1e0955b192158ca9e47d6",
-      "size": 123931840,
-      "virustotal": {
-        "url": "https://www.virustotal.com/gui/file/9feba5ac7b435447b2b29aa8485638a7ef712824f2c1e0955b192158ca9e47d6",
-        "malicious": 0,
-        "suspicious": 0,
-        "scanned_at": "2026-12-15T10:36:12.630Z"
-      }
+      "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.23.1/nh-studio-headless-linux-x64",
+      "sha256": "22785f847ffb272d7fbe1176a45729cc991830896b5f376e1306155aa83a90de",
+      "size": 123931840
     },
     "linux-arm64": {
-      "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.23.0/nh-studio-headless-linux-arm64",
-      "sha256": "c2f8891d55507f7a826e1fd64a398a0b4f475e61fb5fea50baa3b2d4c83aa414",
-      "size": 121179264,
-      "virustotal": {
-        "url": "https://www.virustotal.com/gui/file/c2f8891d55507f7a826e1fd64a398a0b4f475e61fb5fea50baa3b2d4c83aa414",
-        "malicious": 0,
-        "suspicious": 0,
-        "scanned_at": "2026-12-15T10:32:51.546Z"
-      }
+      "url": "https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/studio-v2.23.1/nh-studio-headless-linux-arm64",
+      "sha256": "b0811322d75c18d4c968af2921dde18504bd4d5da58e956df5c9ddfdd876d6f0",
+      "size": 121179264
     }
   }
 }
