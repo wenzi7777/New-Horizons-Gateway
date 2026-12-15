@@ -380,8 +380,13 @@ function LivePanel({
           </span>
           <span className="viz-card-inline-stats">
             <span title={lt('samples')}>{frame ? samples.current : '-'}</span>
-            <span title="Device FPS / Render FPS">
-              {device.online ? (frame?.fps ?? device.fps).toFixed(1) : '-'} / {renderFps.toFixed(1)} fps
+            {/* Labelled, so "0.0 / 120.0" is not read as a target of 120:
+                what the device sends, then what this card draws. */}
+            <span title={lt('fpsReceivedHint')}>
+              {lt('fpsReceived')} {device.online ? (frame?.fps ?? device.fps).toFixed(1) : '-'} fps
+            </span>
+            <span title={lt('fpsRenderedHint')}>
+              {lt('fpsRendered')} {renderFps.toFixed(0)} fps
             </span>
             <span className="is-strong" title="Max P">
               Max {values ? formatValue(maxPressure) : '-'}

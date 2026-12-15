@@ -386,6 +386,7 @@
 
 .imu-axes > span {
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .imu-unit,

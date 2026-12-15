@@ -271,7 +271,7 @@ const LiveStats = memo(function LiveStats({
       <CopMini cop={cop} aspect={cols > 0 && rows > 0 ? cols / rows : 1} />
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={{ color: theme.colors.text, fontSize: 13, fontWeight: '600', fontVariant: ['tabular-nums'] }}>
-          {`${frame ? feed.samples : '-'} · ${frame ? frame.fps.toFixed(1) : '-'} / ${frame ? renderFps(feed).toFixed(1) : '-'} fps · ${t('liveMaxP')} ${stats ? formatValue(stats.max) : '-'} · ${t('liveMean')} ${stats ? formatValue(stats.mean) : '-'}`}
+          {`${frame ? feed.samples : '-'} · ${t('liveFpsDevice')} ${frame ? frame.fps.toFixed(1) : '-'} fps · ${t('liveFpsRender')} ${frame ? renderFps(feed).toFixed(0) : '-'} fps · ${t('liveMaxP')} ${stats ? formatValue(stats.max) : '-'} · ${t('liveMean')} ${stats ? formatValue(stats.mean) : '-'}`}
         </Text>
         <Text style={{ color: theme.colors.textDim, fontSize: 12, fontVariant: ['tabular-nums'] }}>
           {`${reading} · ${t('liveCop')} X ${cop.hasData ? cop.x.toFixed(2) : '--'} · Y ${cop.hasData ? cop.y.toFixed(2) : '--'}`}

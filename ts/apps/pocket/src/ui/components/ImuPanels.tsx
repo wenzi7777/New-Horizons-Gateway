@@ -74,17 +74,29 @@ function Trend({ data: { points, scale }, now, windowMs }: { data: TrendData; no
   );
 }
 
-/** x / y / z and the unit on one line, then `extra` (tilt, heading) after a dot. */
-function AxisValues({ v, digits, unit, extra }: { v: Vec3 | null; digits: number; unit: string; extra?: string }) {
+/** About one tabular digit at fontSize 13, for the fixed widths below. */
+const CHAR_PX = 8;
+
+/**
+ * x / y / z and the unit on one line, then `extra` (tilt, heading) after a dot.
+ * Every value keeps the width of its widest reading (`intDigits` before the
+ * point, a sign, `digits` after; `extraChars` for `extra`), so a number
+ * growing a minus sign or a digit never moves the rest onto a second line and
+ * back (the panels jumped in height). As the Desktop's ImuPanels.
+ */
+function AxisValues({ v, digits, intDigits, unit, extra, extraChars = 0 }: { v: Vec3 | null; digits: number; intDigits: number; unit: string; extra?: string; extraChars?: number }) {
   const theme = useTheme();
+  const valueWidth = (2 + 1 + intDigits + (digits > 0 ? 1 + digits : 0)) * CHAR_PX;
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 10 }}>
       {AXES.map((name, i) => (
-        <Text key={name} style={{ color: IMU_AXIS_COLORS[i], fontSize: 13, fontWeight: '600', fontVariant: ['tabular-nums'] }}>
+        <Text key={name} numberOfLines={1} style={{ minWidth: valueWidth, color: IMU_AXIS_COLORS[i], fontSize: 13, fontWeight: '600', fontVariant: ['tabular-nums'] }}>
           {name} {v ? (v[i] ?? 0).toFixed(digits) : '--'}
         </Text>
       ))}
-      <Text style={{ color: theme.colors.textMuted, fontSize: 13 }}>{extra ? `${unit} · ${extra}` : unit}</Text>
+      <Text numberOfLines={1} style={{ minWidth: extra ? (unit.length + 3 + extraChars) * CHAR_PX : undefined, color: theme.colors.textMuted, fontSize: 13, fontVariant: ['tabular-nums'] }}>
+        {extra ? `${unit} · ${extra}` : unit}
+      </Text>
     </View>
   );
 }
@@ -182,14 +194,14 @@ export function ImuPanels({ history, now, labels, magStatus }: { history: ImuHis
           <LevelGauge acc={acc} />
           <Trend data={accTrend} now={now} windowMs={w} />
         </View>
-        <AxisValues v={acc} digits={2} unit="g" extra={tilt ? `${tilt.rollDeg.toFixed(0)}° / ${tilt.pitchDeg.toFixed(0)}°` : '--'} />
+        <AxisValues v={acc} digits={2} intDigits={2} unit="g" extraChars={12} extra={tilt ? `${tilt.rollDeg.toFixed(0)}° / ${tilt.pitchDeg.toFixed(0)}°` : '--'} />
       </Panel>
       <Panel title={labels.gyro}>
         <View style={row}>
           <GyroBars gyro={gyro} scale={gyroTrend.scale} />
           <Trend data={gyroTrend} now={now} windowMs={w} />
         </View>
-        <AxisValues v={gyro} digits={1} unit="°/s" />
+        <AxisValues v={gyro} digits={1} intDigits={4} unit="°/s" />
       </Panel>
       <Panel title={labels.mag} badge={magStatus?.badge}>
         {magTrend ? (
@@ -198,7 +210,7 @@ export function ImuPanels({ history, now, labels, magStatus }: { history: ImuHis
               <HeadingDial heading={heading} />
               <Trend data={magTrend} now={now} windowMs={w} />
             </View>
-            <AxisValues v={mag} digits={1} unit="µT" extra={heading !== null ? `${heading.toFixed(0)}°` : '--'} />
+            <AxisValues v={mag} digits={1} intDigits={3} unit="µT" extraChars={4} extra={heading !== null ? `${heading.toFixed(0)}°` : '--'} />
           </>
         ) : (
           <Text style={{ color: theme.colors.textMuted, fontSize: 13 }}>{magStatus?.message ?? labels.noMag}</Text>
