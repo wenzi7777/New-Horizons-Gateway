@@ -6,7 +6,7 @@
 // injected so this file is tested without a phone.
 import { isNewerVersion, manifestUrlFor, parseBinManifest, type PlatformAsset } from '@nhgw/core';
 
-export const POCKET_MANIFEST_BASE = 'https://raw.githubusercontent.com/wenzi7777/New-Horizons-Gateway/main/releases/pocket';
+export const POCKET_MANIFEST_BASE = 'https://raw.githubusercontent.com/wenzi7777/New-Horizons-Studio/main/releases/pocket';
 export const POCKET_PLATFORM_KEY = 'android';
 /** Host config key of the chosen channel. */
 export const CHANNEL_KEY = 'pocket_update_channel';

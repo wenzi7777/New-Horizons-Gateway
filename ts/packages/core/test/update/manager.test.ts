@@ -455,7 +455,7 @@ describe('channels (test_gateway_update_channel.py)', () => {
   });
 
   it('binManifestUrlFor sits beside the Python manifests', () => {
-    expect(binManifestUrlFor('stable')).toBe('https://raw.githubusercontent.com/wenzi7777/New-Horizons-Gateway/main/releases/gateway-bin-latest.json');
+    expect(binManifestUrlFor('stable')).toBe('https://raw.githubusercontent.com/wenzi7777/New-Horizons-Studio/main/releases/gateway-bin-latest.json');
     expect(binManifestUrlFor('BETA')).toMatch(/gateway-bin-beta\.json$/);
     expect(binManifestUrlFor('nightly')).toMatch(/gateway-bin-latest\.json$/);
   });

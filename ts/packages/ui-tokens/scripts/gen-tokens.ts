@@ -28,7 +28,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const PACKAGE_DIR = resolve(HERE, '..');
-// ts/packages/ui-tokens -> New-Horizons-Gateway -> its parent, where the
+// ts/packages/ui-tokens -> New-Horizons-Studio -> its parent, where the
 // Desktop checkout sits beside it.
 const GATEWAY_ROOT = resolve(PACKAGE_DIR, '../../..');
 export const DEFAULT_SOURCE = resolve(GATEWAY_ROOT, '../New-Horizons-Desktop/frontend/src/styles.css');

@@ -38,7 +38,7 @@ const UA = {
 const ALL_ASSETS = Object.fromEntries(
   ["darwin-arm64", "darwin-x64", "win32-x64", "linux-x64", "linux-arm64", "android"].map((key) => [
     key,
-    { url: `https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/v2.0.0/nh-studio-headless-${key}`, sha256: "ab".repeat(32), size: 110_000_000 },
+    { url: `https://github.com/wenzi7777/New-Horizons-Studio/releases/download/v2.0.0/nh-studio-headless-${key}`, sha256: "ab".repeat(32), size: 110_000_000 },
   ]),
 );
 
@@ -123,7 +123,7 @@ test("a platform missing from the release says so", () => {
 
 // ── Manifests ───────────────────────────────────────────────────────────
 
-const BASE = "https://raw.githubusercontent.com/wenzi7777/New-Horizons-Gateway/main/releases";
+const BASE = "https://raw.githubusercontent.com/wenzi7777/New-Horizons-Studio/main/releases";
 
 test("each product has its manifest, following the channel", () => {
   assert.deepEqual(PRODUCTS.map((p) => p.id), ["studio", "headless", "pocket"]);
@@ -144,7 +144,7 @@ test("products ship for their platforms", () => {
 test("parses a manifest with every platform", () => {
   const body = JSON.stringify({
     version: " v2.0.0 ",
-    notes_url: "https://raw.githubusercontent.com/wenzi7777/New-Horizons-Gateway/v2.0.0/releases/notes/v2.0.0.md",
+    notes_url: "https://raw.githubusercontent.com/wenzi7777/New-Horizons-Studio/v2.0.0/releases/notes/v2.0.0.md",
     assets: Object.fromEntries(Object.entries(ALL_ASSETS).map(([k, v]) => [k, { ...v, sha256: v.sha256.toUpperCase() }])),
   });
   const manifest = parseManifest(body);
@@ -220,12 +220,12 @@ test("the recommended product follows the platform", () => {
 // ── Links, sizes, language ──────────────────────────────────────────────
 
 test("release links", () => {
-  assert.equal(releasePageUrl("studio", "v2.0.0"), "https://github.com/wenzi7777/New-Horizons-Gateway/releases/tag/studio-v2.0.0");
-  assert.equal(releasePageUrl("studio", "2.0.0"), "https://github.com/wenzi7777/New-Horizons-Gateway/releases/tag/studio-v2.0.0");
-  assert.equal(releasePageUrl("studio", ""), "https://github.com/wenzi7777/New-Horizons-Gateway/releases");
-  assert.equal(releasePageUrl("pocket", "v1.0.0"), "https://github.com/wenzi7777/New-Horizons-Gateway/releases");
-  const raw = "https://raw.githubusercontent.com/wenzi7777/New-Horizons-Gateway/v1.1.3/releases/notes/v1.1.3.md";
-  assert.equal(renderedUrl(raw), "https://github.com/wenzi7777/New-Horizons-Gateway/blob/v1.1.3/releases/notes/v1.1.3.md");
+  assert.equal(releasePageUrl("studio", "v2.0.0"), "https://github.com/wenzi7777/New-Horizons-Studio/releases/tag/studio-v2.0.0");
+  assert.equal(releasePageUrl("studio", "2.0.0"), "https://github.com/wenzi7777/New-Horizons-Studio/releases/tag/studio-v2.0.0");
+  assert.equal(releasePageUrl("studio", ""), "https://github.com/wenzi7777/New-Horizons-Studio/releases");
+  assert.equal(releasePageUrl("pocket", "v1.0.0"), "https://github.com/wenzi7777/New-Horizons-Studio/releases");
+  const raw = "https://raw.githubusercontent.com/wenzi7777/New-Horizons-Studio/v1.1.3/releases/notes/v1.1.3.md";
+  assert.equal(renderedUrl(raw), "https://github.com/wenzi7777/New-Horizons-Studio/blob/v1.1.3/releases/notes/v1.1.3.md");
   assert.equal(renderedUrl("https://example.invalid/x"), "https://example.invalid/x");
   assert.equal(localizedNotesUrl(raw, "ja"), raw.replace(/\.md$/, ".ja.md"));
   assert.equal(localizedNotesUrl(raw, "en"), raw.replace(/\.md$/, ".en.md"));

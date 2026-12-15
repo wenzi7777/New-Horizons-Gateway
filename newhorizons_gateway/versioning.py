@@ -16,7 +16,7 @@ import re
 
 UPDATE_CHANNELS = ("stable", "beta")
 DEFAULT_UPDATE_CHANNEL = "stable"
-MANIFEST_BASE_URL = "https://raw.githubusercontent.com/wenzi7777/New-Horizons-Gateway/main/releases/gateway"
+MANIFEST_BASE_URL = "https://raw.githubusercontent.com/wenzi7777/New-Horizons-Studio/main/releases/gateway"
 
 _VERSION_RE = re.compile(r"^\s*[vV]?(\d+)(?:\.(\d+))?(?:\.(\d+))?[^-+]*(?:-([^+]*))?(?:\+.*)?$")
 

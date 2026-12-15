@@ -4,7 +4,7 @@
 no Windows certificate). macOS Gatekeeper and Windows SmartScreen warn on first
 launch; on macOS right-click → Open, on Windows "More info → Run anyway".
 `--publish never` is in both scripts: the `publish` block (GitHub Releases of
-wenzi7777/New-Horizons-Gateway, draft) is configuration only.
+wenzi7777/New-Horizons-Studio, draft) is configuration only.
 
 ## macOS: Developer ID + notarization
 

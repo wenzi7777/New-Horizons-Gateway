@@ -40,7 +40,7 @@ describe('PocketUpdater', () => {
     const u = new PocketUpdater(p);
     await u.loadChannel();
     expect((await u.check())).toMatchObject({ phase: 'available', latestVersion: 'v2.1.0', notesUrl: 'https://n' });
-    expect(p.calls[0]).toBe('get https://raw.githubusercontent.com/wenzi7777/New-Horizons-Gateway/main/releases/pocket-latest.json');
+    expect(p.calls[0]).toBe('get https://raw.githubusercontent.com/wenzi7777/New-Horizons-Studio/main/releases/pocket-latest.json');
     expect((await u.install()).phase).toBe('needsPermission');
     expect(u.snapshot()).toMatchObject({ receivedBytes: 1000, totalBytes: 1000 });
     p.allow();

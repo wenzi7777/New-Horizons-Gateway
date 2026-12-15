@@ -7,7 +7,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-MIRROR_ROOT = ROOT if ROOT.name == "New-Horizons-Gateway" else ROOT.parents[1] / "New-Horizons-Gateway"
+MIRROR_ROOT = ROOT if ROOT.name == "New-Horizons-Studio" else ROOT.parents[1] / "New-Horizons-Studio"
 
 
 class GatewayReleaseStaticTest(unittest.TestCase):
@@ -63,7 +63,7 @@ class GatewayReleaseStaticTest(unittest.TestCase):
         self.assertEqual(package_match.group(1), runtime_match.group(1))
 
     def test_gateway_readme_documents_host_only_ota_without_env_gate(self):
-        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        readme = (ROOT / "newhorizons_gateway" / "README.md").read_text(encoding="utf-8")
 
         self.assertIn("The Gateway is host-only.", readme)
         self.assertIn("Software update", readme)

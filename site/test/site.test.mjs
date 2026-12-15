@@ -83,7 +83,7 @@ test("build.mjs assembles dist with the shared tokens.css and theme.js", () => {
     assert.doesNotMatch(html, /__BUILD__/);
     assert.doesNotMatch(readFileSync(join(out, "app.js"), "utf8"), /__BUILD__/);
     assert.match(html, new RegExp(`tokens\\.css\\?v=${result.stamp}`));
-    // Relative paths only: Pages serves the site under /New-Horizons-Gateway/.
+    // Relative paths only: Pages serves the site under /New-Horizons-Studio/.
     for (const m of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
       assert.ok(!m[1].startsWith("/"), `absolute path ${m[1]}`);
       assert.ok(!/^https?:/.test(m[1]) || m[1].startsWith("https://github.com/wenzi7777/"), `external resource ${m[1]}`);

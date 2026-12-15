@@ -16,7 +16,7 @@ import { isNewerVersion, manifestUrlFor, parseBinManifest, type PlatformAsset } 
 
 import type { UpdateChannelPref, UpdateState } from '../../shared/areas/app';
 
-export const STUDIO_MANIFEST_BASE = 'https://raw.githubusercontent.com/wenzi7777/New-Horizons-Gateway/main/releases/studio';
+export const STUDIO_MANIFEST_BASE = 'https://raw.githubusercontent.com/wenzi7777/New-Horizons-Studio/main/releases/studio';
 
 export function studioManifestUrl(channel: UpdateChannelPref, base = STUDIO_MANIFEST_BASE): string {
   return manifestUrlFor(channel, base);

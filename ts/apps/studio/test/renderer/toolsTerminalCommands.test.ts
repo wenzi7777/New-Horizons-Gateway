@@ -19,7 +19,7 @@ import {
 import { terminalHelpItems } from "../../../../packages/host/src/tools/terminal";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-// The Desktop repo checked out beside New-Horizons-Gateway; skipped when absent.
+// The Desktop repo checked out beside New-Horizons-Studio; skipped when absent.
 const WIKI_DEVICES = join(HERE, "../../../../../../New-Horizons-Desktop/wiki/devices");
 
 // Command + option map of a CLI line, independent of option order.

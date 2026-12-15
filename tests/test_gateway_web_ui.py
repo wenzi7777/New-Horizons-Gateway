@@ -177,7 +177,7 @@ class GatewayWebUiTest(unittest.TestCase):
         self.assertIn("start_runtime.py", python_script)
 
     def test_gateway_windows_docs_use_python_entrypoints(self):
-        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        readme = (ROOT / "newhorizons_gateway" / "README.md").read_text(encoding="utf-8")
 
         self.assertIn("python scripts/start.py", readme)
         self.assertIn("python scripts/stop.py", readme)

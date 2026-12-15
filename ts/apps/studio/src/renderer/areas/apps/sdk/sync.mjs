@@ -6,8 +6,8 @@
 //
 //   node apps/studio/src/renderer/areas/apps/sdk/sync.mjs [path/to/NHOS-App-Library]
 //
-// (from New-Horizons-Gateway/ts). The default library path is the checkout
-// beside New-Horizons-Gateway. test/renderer/appsSdkSync.test.ts fails when
+// (from New-Horizons-Studio/ts). The default library path is the checkout
+// beside New-Horizons-Studio. test/renderer/appsSdkSync.test.ts fails when
 // the copy and the library drift apart, whenever the library is checked out.
 // The same files, picked the same way, as the Desktop's scripts/sync_app_sdk.sh.
 import { execFileSync } from 'node:child_process';

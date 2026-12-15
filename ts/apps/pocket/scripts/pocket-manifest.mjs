@@ -5,7 +5,7 @@
 // size and sha256 before it opens the installer.
 //
 //   node apps/pocket/scripts/pocket-manifest.mjs --apk nh-pocket-v2.1.0.apk \
-//     --version v2.1.0 --url https://github.com/wenzi7777/New-Horizons-Gateway/releases/download/pocket-v2.1.0/nh-pocket-v2.1.0.apk \
+//     --version v2.1.0 --url https://github.com/wenzi7777/New-Horizons-Studio/releases/download/pocket-v2.1.0/nh-pocket-v2.1.0.apk \
 //     [--notes-url <url>] [--out-dir ../releases]
 //
 // The APK must be signed with the same key as the installed app (the EAS

@@ -10,7 +10,7 @@ import { PY_WS_CLASS, pyCompareStr, pyStr, pyStrip, pyTruthy } from './py';
 export const UPDATE_CHANNELS = ['stable', 'beta'] as const;
 export type UpdateChannel = (typeof UPDATE_CHANNELS)[number];
 export const DEFAULT_UPDATE_CHANNEL: UpdateChannel = 'stable';
-export const MANIFEST_BASE_URL = 'https://raw.githubusercontent.com/wenzi7777/New-Horizons-Gateway/main/releases/gateway';
+export const MANIFEST_BASE_URL = 'https://raw.githubusercontent.com/wenzi7777/New-Horizons-Studio/main/releases/gateway';
 
 // Python's pattern, with its re semantics spelled out: `.` excludes only '\n'
 // and `$` also matches before one trailing '\n'.

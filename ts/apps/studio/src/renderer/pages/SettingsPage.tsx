@@ -24,8 +24,8 @@ import { SETTINGS_STRINGS, type SettingsKey } from './settings/strings';
 import './settings/settings.css';
 import { ChoiceSegment } from '../components/callout/ChoiceSegment';
 
-const DOWNLOAD_PAGE = 'https://wenzi7777.github.io/New-Horizons-Gateway/';
-const GITHUB = 'https://github.com/wenzi7777/New-Horizons-Gateway';
+const DOWNLOAD_PAGE = 'https://wenzi7777.github.io/New-Horizons-Studio/';
+const GITHUB = 'https://github.com/wenzi7777/New-Horizons-Studio';
 
 type ST = (key: SettingsKey, vars?: Record<string, unknown>) => string;
 

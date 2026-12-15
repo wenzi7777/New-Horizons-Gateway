@@ -14,9 +14,9 @@
 // parseBinManifest throw for its platform is left out (and reported in
 // `rejected`) rather than failing the whole product.
 
-export const REPO_URL = "https://github.com/wenzi7777/New-Horizons-Gateway";
+export const REPO_URL = "https://github.com/wenzi7777/New-Horizons-Studio";
 export const RELEASES_URL = `${REPO_URL}/releases`;
-export const MANIFEST_BASE_URL = "https://raw.githubusercontent.com/wenzi7777/New-Horizons-Gateway/main/releases";
+export const MANIFEST_BASE_URL = "https://raw.githubusercontent.com/wenzi7777/New-Horizons-Studio/main/releases";
 export const CHANNELS = ["stable", "beta"];
 
 /**

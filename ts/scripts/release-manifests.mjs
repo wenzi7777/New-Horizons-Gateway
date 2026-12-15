@@ -20,7 +20,7 @@ import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
-const REPO = 'wenzi7777/New-Horizons-Gateway';
+const REPO = 'wenzi7777/New-Horizons-Studio';
 const { values } = parseArgs({ options: { tag: { type: 'string' }, dir: { type: 'string' }, 'out-dir': { type: 'string' } }, strict: true });
 if (!values.tag?.startsWith('studio-v') || !values.dir) {
   process.stderr.write('usage: --tag studio-vX.Y.Z --dir <downloaded assets> [--out-dir releases]\n');

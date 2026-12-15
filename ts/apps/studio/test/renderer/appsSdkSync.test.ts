@@ -2,7 +2,7 @@
 // (src/renderer/areas/apps/sdk, copied by its sync.mjs). If the copy drifts
 // from the library, Studio accepts a package the library's CI would build
 // differently -- so the two are compared file by file whenever the library is
-// checked out beside New-Horizons-Gateway (port of the Desktop's
+// checked out beside New-Horizons-Studio (port of the Desktop's
 // appSdkSync.test.mjs). Also: @nhgw/host's hand-kept package contract
 // matches the SDK's opset, and every published library package passes the
 // host's gate through the same AppLibrary the area uses.

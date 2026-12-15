@@ -2,7 +2,7 @@
 // NH Studio / NH Pocket app icons. The artwork itself lives in
 // packages/ui-tokens/src/brand.ts (brandIconShapes), which the About pages
 // draw too; this script only renders it to every file under
-// New-Horizons-Gateway/brand/, so the platforms cannot drift apart:
+// New-Horizons-Studio/brand/, so the platforms cannot drift apart:
 //
 //   brand/svg/        master SVGs (square full-bleed + rounded), favicons
 //   brand/png/        1024 masters and the download-page sizes

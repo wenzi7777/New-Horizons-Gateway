@@ -14,7 +14,7 @@ import { STRINGS } from "../i18n.js";
 const SITE_DIR = join(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (name) => readFileSync(join(SITE_DIR, name), "utf8");
 const LANGS = ["en", "ja", "zh-CN"];
-const PAGE_URL = "https://wenzi7777.github.io/New-Horizons-Gateway/";
+const PAGE_URL = "https://wenzi7777.github.io/New-Horizons-Studio/";
 
 // ── QR code ─────────────────────────────────────────────────────────────
 
