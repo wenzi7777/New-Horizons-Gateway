@@ -104,7 +104,7 @@ describe('FindMe -> adopt -> stream -> record -> app events -> stop', () => {
     const raw = new NhrawWriter({ deviceUid: UID, startEpochUs: h.clock.nowEpochUs() });
     rawRef = raw;
     const sentBefore = h.stream.sent.length;
-    expect(service.setRecording(UID, true)).toEqual({ device_uid: UID, enabled: true, finishing: false });
+    expect(service.setRecording(UID, true)).toEqual({ device_uid: UID, enabled: true, started_at_ms: expect.any(Number), finishing: false });
     expect(h.stream.sent.length).toBe(sentBefore); // the status is full: no recmeta request
     const capture = (bytes: Uint8Array) => {
       // Handled first: a presence status this frame causes is a knowledge

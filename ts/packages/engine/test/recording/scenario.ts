@@ -151,7 +151,7 @@ export function runTs(spec: ScenarioSpec, options: { serverTimeZone?: string; lo
       case 'enable': {
         const result = recorder.setEnabled(Boolean(step.enabled));
         if (result.drain) drains.push(result.drain.token);
-        log.push({ enable: { device_uid: result.device_uid, enabled: result.enabled, finishing: result.finishing } });
+        log.push({ enable: { device_uid: result.device_uid, enabled: result.enabled, started_at_ms: result.started_at_ms, finishing: result.finishing } });
         break;
       }
       case 'online':

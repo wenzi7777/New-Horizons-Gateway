@@ -9,6 +9,7 @@ import type { DeviceView } from '../../../shared/contract';
 import { Heatmap } from '../../components/Heatmap';
 import { Card, Facts, Notice, useConfirm, TextInput } from '../../components/ui';
 import { useRecordGuard } from '../../components/wired/useWired';
+import { RecordingElapsed } from '../../components/RecordingElapsed';
 import { rebootCommand, statusCommand } from '../../lib/commands';
 import { formatAgo, frameStats, formatValue } from '../../lib/format';
 import type { Route } from '../../lib/navigation';
@@ -130,6 +131,7 @@ export function DeviceOverview({ device, navigate }: { device: DeviceView; navig
               <span className={`record-state${rec.enabled ? ' on' : ''}`}>
                 <span className="rec-dot" aria-hidden="true" />
                 {rec.finishing ? t('recordingFinishing') : rec.enabled ? t('recordingActive') : t('recordingIdle')}
+                {rec.enabled && !rec.finishing ? <RecordingElapsed uid={device.uid} prefix="· " /> : null}
               </span>
               <button
                 className={`button ${rec.enabled ? 'danger' : 'primary'}`}

@@ -70,6 +70,8 @@ export type DeviceKind = 'status' | 'result' | 'parsed' | 'gateway';
 export interface RecordingState {
   enabled: boolean;
   error: string;
+  /** When the recording in progress started (epoch ms); null when not recording. */
+  startedAtMs?: number | null;
 }
 
 export interface DeviceTableHooks {
@@ -318,6 +320,7 @@ export class DeviceTable {
       last_status: this.latestStatus.get(deviceUid),
       last_result: this.latestResult.get(deviceUid),
       recording_enabled: recording.enabled,
+      recording_started_at_ms: recording.startedAtMs ?? null,
       recording_error: recording.error,
     };
   }
@@ -362,6 +365,7 @@ export class DeviceTable {
     result.display_name = nickname || deviceName;
     result.device_group = this.labels.group(uid);
     result.recording_enabled = recording.enabled;
+    result.recording_started_at_ms = recording.startedAtMs ?? null;
     result.recording_error = recording.error;
     return result;
   }
@@ -604,6 +608,7 @@ export class DeviceTable {
     }
     const recording = this.recordingState(deviceUid);
     merged.recording_enabled = recording.enabled;
+    merged.recording_started_at_ms = recording.startedAtMs ?? null;
     if (recording.error) merged.recording_error = recording.error;
     if (truthy(merged.mode)) merged.last_direct_mode_at = this.nowIso();
     this.devices.set(deviceUid, merged);
@@ -738,6 +743,7 @@ export class DeviceTable {
       transport_path: device.transport_path,
       last_heartbeat_at: device.last_heartbeat_at,
       recording_enabled: recording.enabled,
+      recording_started_at_ms: recording.startedAtMs ?? null,
       recording_error: recording.error,
     };
     let mode = or(device.mode, dictOr(device.runtime).mode);

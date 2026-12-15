@@ -17,6 +17,7 @@ import { ColourScale, Heatmap } from '../components/Heatmap';
 import { ImuPanels } from '../components/ImuPanels';
 import { Field, Notice, Segmented, StatusDot, Checkbox, NumberInput, Select, Slider, useConfirm } from '../components/ui';
 import { useRecordGuard } from '../components/wired/useWired';
+import { RecordingElapsed } from '../components/RecordingElapsed';
 import { useAreaT } from '../areas/i18n';
 import { computeCop, computePointsCop, interpolateGrid, mirrorProfileSensors, transformGrid, transformPinLabels } from '../lib/visualization';
 import { LIVE_STRINGS } from './liveStrings';
@@ -305,7 +306,12 @@ function LivePanel({
         {device.displayName !== device.uid ? <span className="viz-card-uid mono">{device.uid}</span> : null}
         <span className="spacer" />
         <span className={`tag viz-card-status ${badge}`}>{badgeLabel}</span>
-        {rec.enabled ? <span className="tag rec">{t('recBadge')}</span> : null}
+        {rec.enabled ? (
+          <span className="tag rec">
+            {t('recBadge')}
+            {rec.finishing ? null : <RecordingElapsed uid={device.uid} prefix=" " />}
+          </span>
+        ) : null}
         <button
           className={`button tiny ${rec.enabled ? 'danger' : 'primary'}`}
           type="button"

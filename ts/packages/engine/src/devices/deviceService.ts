@@ -138,6 +138,8 @@ export interface RecordingOptions {
 export interface SetRecordingResult {
   device_uid: string;
   enabled: boolean;
+  /** When the recording started (epoch ms); null when stopped. */
+  started_at_ms: number | null;
   finishing: boolean;
 }
 
@@ -216,7 +218,7 @@ export class DeviceService {
       labels: this.labels,
       recordingState: (uid): RecordingState => {
         const recorder = this.recorders.get(uid);
-        return { enabled: recorder?.enabled ?? false, error: recorder?.error ?? '' };
+        return { enabled: recorder?.enabled ?? false, error: recorder?.error ?? '', startedAtMs: recorder?.startedAtMs ?? null };
       },
       hooks: {
         beforeResult: (uid, payload) => this.beforeResult(uid, payload),
@@ -599,6 +601,8 @@ export class DeviceService {
         const entry = this.table.devices.get(deviceUid);
         if (entry !== undefined) {
           entry.recording_enabled = update.enabled;
+          if (update.started_at_ms !== undefined) entry.recording_started_at_ms = update.started_at_ms;
+          else if (!update.enabled) entry.recording_started_at_ms = null;
           entry.recording_finishing = update.finishing ?? false;
           if (update.error !== undefined) entry.recording_error = update.error;
           else delete entry.recording_error;
@@ -635,7 +639,7 @@ export class DeviceService {
         // Offline or booting: the meta fills in from the next status.
       }
     }
-    return { device_uid: deviceUid, enabled: result.enabled, finishing: result.finishing };
+    return { device_uid: deviceUid, enabled: result.enabled, started_at_ms: result.started_at_ms, finishing: result.finishing };
   }
 
   /** The host is stopping (service.stop()): recordings end as "server_stopped". */

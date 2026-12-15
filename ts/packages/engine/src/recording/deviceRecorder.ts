@@ -26,6 +26,8 @@ export type RecordingUpdate = {
   type: 'recording_update';
   device_uid: string;
   enabled: boolean;
+  /** set_recording_enabled's update only: when the recording started (epoch ms), null when stopped. */
+  started_at_ms?: number | null;
   finishing?: boolean;
   error?: string;
 };
@@ -55,6 +57,8 @@ export type DrainToken = { readonly session: RecordingSession };
 export type SetEnabledResult = {
   device_uid: string;
   enabled: boolean;
+  /** When the recording started (epoch ms, Python int(time.time() * 1000)); null when stopped. */
+  started_at_ms: number | null;
   finishing: boolean;
   /** Call drainTimedOut(drain.token) after drain.waitSec + 0.5 s. */
   drain: { waitSec: number; token: DrainToken } | null;
@@ -89,6 +93,7 @@ export class DeviceRecorder {
   static readonly APP_EVENT_REQUESTS_KEEP = 64;
 
   private enabledFlag = false;
+  private startedAt: number | null = null;
   private errorText: string | null = null;
   private finishingFlag = false;
   private session: RecordingSession | null = null;
@@ -110,6 +115,10 @@ export class DeviceRecorder {
 
   get enabled(): boolean {
     return this.enabledFlag;
+  }
+  /** When the recording in progress started (epoch ms); null when not recording. */
+  get startedAtMs(): number | null {
+    return this.enabledFlag ? this.startedAt : null;
   }
   get error(): string | null {
     return this.errorText;
@@ -149,15 +158,19 @@ export class DeviceRecorder {
     let session = this.session;
     let needsStatus = false;
     if (enabled) {
+      let restarted = false;
       if (session !== null && session.draining) {
         // Started again while the last recording was still writing its queued frames.
         ended.push(this.pop()!);
         session = null;
+        restarted = true;
       }
       if (session === null) {
         this.frameClock = null;
         this.resetAppEventState();
       }
+      // A repeated start keeps the first time. Python int(time.time() * 1000).
+      if (restarted || !this.enabledFlag) this.startedAt = Math.trunc((this.deps.clock.nowEpochUs() / 1_000_000) * 1000);
       this.enabledFlag = true;
       this.errorText = null;
       needsStatus = !statusIsFull(this.deps.knowledge().status ?? {});
@@ -172,15 +185,17 @@ export class DeviceRecorder {
     }
     const finishing = drainWait !== null;
     this.finishingFlag = finishing;
+    const startedAtMs = this.startedAtMs;
     for (const done of ended) done.finish('user');
     const result: SetEnabledResult = {
       device_uid: this.deviceUid,
       enabled,
+      started_at_ms: startedAtMs,
       finishing,
       drain: drainWait !== null && session !== null ? { waitSec: drainWait, token: { session } } : null,
       needsStatus,
     };
-    this.emit({ enabled, finishing });
+    this.emit({ enabled, started_at_ms: startedAtMs, finishing });
     return result;
   }
 

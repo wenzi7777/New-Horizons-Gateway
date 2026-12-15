@@ -24,9 +24,10 @@ describe('recording switch', () => {
 
   it('asks for a full status when none is known, and emits recording_update', () => {
     const h = withRecording();
-    expect(h.service.setRecording(UID, true)).toEqual({ device_uid: UID, enabled: true, finishing: false });
+    const started = h.service.setRecording(UID, true);
+    expect(started).toEqual({ device_uid: UID, enabled: true, started_at_ms: expect.any(Number), finishing: false });
     expect(h.transport.sent.map(([, p]) => [p.command, p.quiet, String(p.request_id).startsWith('recmeta-')])).toEqual([['status', true, true]]);
-    expect(h.events.filter((e) => e.type === 'recording_update')).toEqual([{ type: 'recording_update', device_uid: UID, enabled: true, finishing: false }]);
+    expect(h.events.filter((e) => e.type === 'recording_update')).toEqual([{ type: 'recording_update', device_uid: UID, enabled: true, started_at_ms: started.started_at_ms, finishing: false }]);
     expect(h.service.recordingEnabled(UID)).toBe(true);
   });
 

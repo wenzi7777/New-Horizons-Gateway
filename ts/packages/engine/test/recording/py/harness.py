@@ -174,6 +174,10 @@ def mode_record(spec, outdir: Path):
     threading_proxy = types.SimpleNamespace(**{name: getattr(threading, name) for name in dir(threading) if not name.startswith("__")})
     threading_proxy.Timer = FakeTimer
     service.threading = threading_proxy
+    # service.py's int(time.time() * 1000) (recording_started_at_ms) follows the fake wall clock.
+    time_proxy = types.SimpleNamespace(**{name: getattr(time, name) for name in dir(time) if not name.startswith("__")})
+    time_proxy.time = lambda: STATE.wall_us / 1_000_000
+    service.time = time_proxy
     app_event_capture.uuid = FakeUuid
 
     uid = spec["uid"]
