@@ -84,6 +84,28 @@ function intField(event: Dict, key: string): number {
 let fallbackRequestCounter = 0;
 const defaultRequestId = () => (++fallbackRequestCounter).toString(16).padStart(32, '0');
 
+/**
+ * service._csv_range_cells: the hdr_levels / cell_codes columns of a frame
+ * (auto range v2) -- the level Vrefs joined by ";", and the 2-bit cell codes
+ * packed as on the wire (4 cells a byte from bit 0) in lowercase hex, "" when
+ * all are 0.
+ */
+export function csvRangeCells(rangeCells: Dict | null): [string, string] {
+  if (rangeCells === null) return ['', ''];
+  const levelsList = Array.isArray(rangeCells.levels_mv) ? (rangeCells.levels_mv as unknown[]) : [];
+  const codeList = Array.isArray(rangeCells.codes) ? (rangeCells.codes as unknown[]) : [];
+  const levels = levelsList.map((level) => String(Math.trunc(Number(level)))).join(';');
+  const codes = codeList.map((code) => Math.trunc(Number(code)) & 3);
+  if (!codes.some((code) => code !== 0)) return [levels, ''];
+  const packed = new Uint8Array(Math.ceil(codes.length / 4));
+  codes.forEach((code, index) => {
+    packed[index >> 2] = (packed[index >> 2] ?? 0) | (code << (2 * (index & 3)));
+  });
+  let hex = '';
+  for (const byte of packed) hex += byte.toString(16).padStart(2, '0');
+  return [levels, hex];
+}
+
 export class DeviceRecorder {
   static readonly APP_EVENT_POLL_SEC = 0.5;
   static readonly APP_EVENT_STREAM_CHECK_SEC = 5.0;
@@ -293,6 +315,8 @@ export class DeviceRecorder {
     const includeRaw = Array.isArray(rawAdc) && rawAdc.length === pressures.length;
     // TIA-CTL v2.0.F says on every frame how it was read (packetParser.decodeRange).
     const frameRange = isDict(payload.range) ? (payload.range as Dict) : null;
+    // Auto range v2: which cells were re-read at a lower Vref / out of range.
+    const rangeCells = isDict(payload.range_cells) ? (payload.range_cells as Dict) : null;
     const timestamp = csvTimestampMs(payload, nowUs);
     const timeRef = csvTimeRef(payload);
     const frameSeq = frameSeqOf(payload);
@@ -316,7 +340,9 @@ export class DeviceRecorder {
         'frame_seq',
         'time_ref',
         // v2.0.F only: this frame's unit (mV / uS), Vref and clipped rows.
-        ...(frameRange !== null ? ['range_unit', 'vref_mv', 'saturated_rows'] : []),
+        // Auto range v2 (same frames): the re-read levels' Vrefs ("330;100")
+        // and each cell's 2-bit code packed as on the wire, in hex.
+        ...(frameRange !== null ? ['range_unit', 'vref_mv', 'saturated_rows', 'hdr_levels', 'cell_codes'] : []),
       ]);
     const row = csvRowText([
       csvInt(timestamp),
@@ -328,7 +354,12 @@ export class DeviceRecorder {
       csvInt(frameSeq),
       timeRef,
       ...(frameRange !== null
-        ? [String(frameRange.unit ?? ''), csvInt(Number(frameRange.vref_mv ?? 0)), csvInt(Number(frameRange.saturated_rows ?? 0))]
+        ? [
+            String(frameRange.unit ?? ''),
+            csvInt(Number(frameRange.vref_mv ?? 0)),
+            csvInt(Number(frameRange.saturated_rows ?? 0)),
+            ...csvRangeCells(rangeCells),
+          ]
         : []),
     ]);
     const deviceClock = timeRef === 'device';

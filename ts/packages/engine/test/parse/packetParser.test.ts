@@ -9,6 +9,7 @@ import {
   PacketParseError,
   parseBinaryPacket,
   parsedPacketToPy,
+  decodeRangeCells,
 } from '../../src/parse/packetParser';
 import { pyJsonDumps } from '../../src/parse/pyJson';
 import { hasFixtures, hasPython, OS_REPO, rng, runPython } from '../recording/pyHarness';
@@ -30,6 +31,7 @@ type FixtureCase = {
     mag: number[] | null;
     app_events?: (Record<string, unknown> & { value: number | null })[];
     range?: Record<string, unknown> | null;
+    range_cells?: { levels_mv: number[]; codes: number[] } | null;
     battery: Record<string, number> | null;
   };
 };
@@ -37,6 +39,17 @@ type FixtureCase = {
 const fixture = hasFixtures
   ? (JSON.parse(readFileSync(join(OS_REPO, 'spec/fixtures/packets.json'), 'utf-8')) as { packet_version: number; packets: FixtureCase[] })
   : { packet_version: 5, packets: [] };
+
+describe('decodeRangeCells', () => {
+  it('unpacks 2 bits a cell from bit 0 and rejects the wrong shape', () => {
+    const value = Uint8Array.from([2, 0x4a, 0x01, 0x64, 0x00, 0b11100100, 0b00000001]);
+    expect(decodeRangeCells(value, 5)).toEqual({ levels_mv: [330, 100], codes: [0, 1, 2, 3, 1] });
+    expect(decodeRangeCells(value, 9)).toBeNull();
+    expect(decodeRangeCells(Uint8Array.from([3, 0, 0, 0, 0, 0, 0, 0, 0]), 5)).toBeNull();
+    expect(decodeRangeCells(Uint8Array.from([0, 0]), 4)).toBeNull();
+    expect(decodeRangeCells(new Uint8Array(0), 0)).toBeNull();
+  });
+});
 
 describe.skipIf(!hasFixtures)('spec/fixtures/packets.json', () => {
   it.each(fixture.packets.map((c) => [c.name, c] as const))('%s parses to what it was built from', (_name, c) => {
@@ -69,8 +82,18 @@ describe.skipIf(!hasFixtures)('spec/fixtures/packets.json', () => {
     });
     expect(parsed.app_events).toEqual(expectedEvents);
     // The range TLV (v2.0.F) rides first; without it the levels are ADC mV.
+    // Its flags carry auto range v2's hdr bit and decision.
     expect(parsed.range).toEqual(e.range ?? null);
-    expect(parsed.extensions.length).toBe(expectedEvents.length + (e.range ? 1 : 0));
+    // range_cells (auto range v2): only where cells were re-read / out of range.
+    expect(parsed.range_cells).toEqual(e.range_cells ?? null);
+    expect(parsed.extensions.length).toBe(expectedEvents.length + (e.range ? 1 : 0) + (e.range_cells ? 1 : 0));
+  });
+
+  it('range_cells parses with a known sensor count too', () => {
+    const c = fixture.packets.find((p) => p.expect.range_cells)!;
+    const parsed = parseBinaryPacket(hexToBytes(c.hex), c.expect.point_count);
+    expect(parsed.range_cells).toEqual(c.expect.range_cells);
+    expect(parsed.range?.hdr).toBe(true);
   });
 
   it('a packet with events parses with a known sensor count too', () => {
@@ -146,6 +169,20 @@ function specs(): { hex: string; sensor_count: number | null }[] {
   add({ matrix: list(3), events: events.slice(0, 1), extraTlv: [0x09, 0x02, 0xaa, 0xbb] });
   add({ matrix: list(3), extraTlv: [0x01, 0x05, 1, 2, 3, 4, 5] }, 3);
   add({ matrix: list(3), extraTlv: [0x01, 0x05, 1, 2] }, 3);
+  // Auto range v2: range (hdr, decision 3) + range_cells, whose length depends on the cell count.
+  const hdrRange = [0x02, 8, 1, 0x0f, 0xd0, 0x07, 0x02, 0, 0, 0];
+  const cells = (levels: number[], codes: number[]) => [0x03, 1 + 2 * levels.length + codes.length, levels.length, ...levels.flatMap((mv) => [mv & 0xff, mv >> 8]), ...codes];
+  for (const n of [1, 4, 5, 9]) {
+    const codeBytes = Array.from({ length: Math.ceil(n / 4) }, (_, i) => (0xe4 + i * 37) & 0xff);
+    add({ matrix: list(n), extraTlv: [...hdrRange, ...cells([330, 100], codeBytes)] });
+    add({ matrix: list(n), extraTlv: [...hdrRange, ...cells([330, 100], codeBytes)] }, n);
+    add({ matrix: list(n), imu: list(7), extraTlv: [...hdrRange, ...cells([250], codeBytes)] });
+  }
+  add({ matrix: list(5), extraTlv: [...hdrRange, ...cells([330, 100], [0xe4])] }); // too short for 5 cells
+  add({ matrix: list(5), extraTlv: [...hdrRange, ...cells([330, 100], [0xe4])] }, 5);
+  add({ matrix: list(4), extraTlv: [...hdrRange, ...cells([330, 100, 50], [0xe4])] }); // levels > 2
+  add({ matrix: list(4), extraTlv: [...hdrRange, ...cells([330, 100, 50], [0xe4])] }, 4);
+  add({ matrix: list(4), extraTlv: [...hdrRange, 0x03, 0x01, 0x00] }, 4); // levels 0
   // Exact float32 corner values.
   add({ matrix: [0.0078125, -0.0078125, 1e-7, -1e-7, 3.4e38, -0, NaN, Infinity, -Infinity, 0.1, 2 ** -149, 16777217] });
   // Fuzz: random bytes behind a valid header, random flags and lengths.

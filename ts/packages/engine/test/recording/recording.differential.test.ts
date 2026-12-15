@@ -138,6 +138,19 @@ describe.skipIf(!hasPython)('recording, differential against the Desktop backend
     // and the sample file gains range_unit / vref_mv / saturated_rows.
     const rangeTlv = [0x02, 8, 1, 1, 0x9c, 0x01, 0x04, 0, 0, 0];
     for (let i = 7; i <= 8; i++) s.advance(17).frame({ frameId: i, timestamp: (epoch += 17), flags: FLAG.EPOCH, matrix: floats(4), extraTlv: rangeTlv });
+    // Auto range v2: hdr + decision in the range flags, and range_cells where cells were
+    // re-read (hdr_levels / cell_codes); a frame without range_cells leaves them empty,
+    // and all-zero codes record no cell_codes.
+    const hdrRange = [0x02, 8, 1, 0x0f, 0xd0, 0x07, 0x02, 0, 0, 0];
+    const extras = [
+      [...hdrRange, 0x03, 6, 2, 0x4a, 0x01, 0x64, 0x00, 0xe4],
+      [...hdrRange],
+      [...hdrRange, 0x03, 4, 1, 0xfa, 0x00, 0x00],
+      [...hdrRange, 0x03, 4, 1, 0xfa, 0x00, 0x31],
+    ];
+    extras.forEach((extraTlv, k) =>
+      s.advance(17).frame({ frameId: 9 + k, timestamp: (epoch += 17), flags: FLAG.EPOCH, matrix: floats(4), extraTlv }),
+    );
     s.advance(1).enable(false);
     compare(s.spec({ device: '{"device_name": "NHOS-3CDC7545CCD0"}' }));
   });

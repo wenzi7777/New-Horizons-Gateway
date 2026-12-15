@@ -9,6 +9,7 @@ import {
   BATTERY_BYTES_V5,
   EXT_APP_EVENT,
   EXT_RANGE,
+  EXT_RANGE_CELLS,
   FLAG_BATTERY,
   FLAG_EPOCH_VALID,
   FLAG_EXTENSIONS,
@@ -19,7 +20,11 @@ import {
   MAG_BYTES,
   PACKET_MAGIC,
   PACKET_VERSION_V5,
+  RANGE_CELLS_MAX_LEVELS,
+  RANGE_DECISION_MASK,
+  RANGE_DECISION_SHIFT,
   RANGE_FLAG_AUTO,
+  RANGE_FLAG_HDR,
   RANGE_TLV_LEN,
   RANGE_UNIT_MV,
   RANGE_UNIT_US,
@@ -112,12 +117,30 @@ export type ParsedPacket = {
   app_events: AppEvent[];
   /** How the levels were read (TIA-CTL v2.0.F); null = ADC mV, as every other board. */
   range: FrameRange | null;
+  /** Auto range v2: which cells were re-read / out of range; null when none were. */
+  range_cells: RangeCells | null;
   flags: number;
   device_epoch_ms?: number;
 };
 
 /** The range TLV (spec/PROTOCOL.md 3.1), packet_parser.decode_range. */
-export type FrameRange = { unit: 'mV' | 'uS'; auto: boolean; vref_mv: number; saturated_rows: number };
+export type FrameRange = {
+  unit: 'mV' | 'uS';
+  auto: boolean;
+  vref_mv: number;
+  saturated_rows: number;
+  /** Auto range v2: heavy cells re-read in this frame (range_cells says which). */
+  hdr: boolean;
+  /** Auto range v2's move after this frame: 0 hold, 1 clip drop, 2 early drop, 3 raise. */
+  decision: number;
+};
+
+/**
+ * The range_cells TLV (spec/PROTOCOL.md 3.1), packet_parser.decode_range_cells:
+ * the re-read levels' Vrefs and a code per cell (0 frame Vref, 1/2 re-read at
+ * that level, 3 out of range -- a lower bound).
+ */
+export type RangeCells = { levels_mv: number[]; codes: number[] };
 
 type Extension = { type: number; value: Uint8Array };
 
@@ -214,17 +237,35 @@ export function decodeRange(value: Uint8Array): FrameRange | null {
     auto: (value[1]! & RANGE_FLAG_AUTO) !== 0,
     vref_mv: view.getUint16(2, true),
     saturated_rows: view.getUint32(4, true),
+    hdr: (value[1]! & RANGE_FLAG_HDR) !== 0,
+    decision: (value[1]! & RANGE_DECISION_MASK) >> RANGE_DECISION_SHIFT,
   };
 }
 
-function extensionIsKnown(item: Extension): boolean {
+/** decode_range_cells: null when the value is not exactly one for `cellCount` cells. */
+export function decodeRangeCells(value: Uint8Array, cellCount: number): RangeCells | null {
+  if (value.length < 1 || cellCount < 0) return null;
+  const levels = value[0]!;
+  if (levels < 1 || levels > RANGE_CELLS_MAX_LEVELS) return null;
+  const codeBytes = Math.ceil(cellCount / 4);
+  if (value.length !== 1 + 2 * levels + codeBytes) return null;
+  const levelsMv: number[] = [];
+  for (let i = 0; i < levels; i++) levelsMv.push(value[1 + 2 * i]! | (value[2 + 2 * i]! << 8));
+  const base = 1 + 2 * levels;
+  const codes: number[] = [];
+  for (let i = 0; i < cellCount; i++) codes.push((value[base + (i >> 2)]! >> (2 * (i & 3))) & 3);
+  return { levels_mv: levelsMv, codes };
+}
+
+function extensionIsKnown(item: Extension, cellCount: number): boolean {
   if (item.type === EXT_APP_EVENT) return decodeAppEvent(item.value) !== null;
   if (item.type === EXT_RANGE) return decodeRange(item.value) !== null;
+  if (item.type === EXT_RANGE_CELLS) return decodeRangeCells(item.value, cellCount) !== null;
   return false;
 }
 
-function extensionsAreKnown(extensions: Extension[]): boolean {
-  return extensions.length > 0 && extensions.every(extensionIsKnown);
+function extensionsAreKnown(extensions: Extension[], cellCount: number): boolean {
+  return extensions.length > 0 && extensions.every((item) => extensionIsKnown(item, cellCount));
 }
 
 function v5FixedTrailerLen(flags: number): number {
@@ -249,7 +290,7 @@ function inferSensorCountWithExtensions(flags: number, payload: Uint8Array): num
       if (error instanceof PacketParseError) continue;
       throw error;
     }
-    if (extensionsAreKnown(extensions)) {
+    if (extensionsAreKnown(extensions, count)) {
       candidates.push(count);
       if (candidates.length > 1) throw new PacketParseError('sensor_count_ambiguous');
     }
@@ -369,9 +410,14 @@ export function parseBinaryPacket(packet: Uint8Array, sensorCount: number | null
   const dn = deviceUid || packetDeviceUid;
   const appEvents: AppEvent[] = [];
   let range: FrameRange | null = null;
+  let rangeCells: RangeCells | null = null;
   for (const item of extensions) {
     if (item.type === EXT_RANGE) {
       range ??= decodeRange(item.value);
+      continue;
+    }
+    if (item.type === EXT_RANGE_CELLS) {
+      rangeCells ??= decodeRangeCells(item.value, count);
       continue;
     }
     if (item.type !== EXT_APP_EVENT) continue;
@@ -399,6 +445,7 @@ export function parseBinaryPacket(packet: Uint8Array, sensorCount: number | null
     extensions: extensions.map((item) => ({ type: item.type, hex: lowerHex(item.value) })),
     app_events: appEvents,
     range,
+    range_cells: rangeCells,
     flags,
   };
   if (epochMs !== null) result.device_epoch_ms = epochMs;

@@ -117,6 +117,10 @@ export function VrefCards({ status, disabled, busy, send }: { status: Record<str
   // v2.9: what holds auto range down, and how far the table reaches.
   const autoCeilingBy = typeof range.auto_ceiling_by === 'string' ? range.auto_ceiling_by : null;
   const calTableTopMv = num(range.cal_table_top_mv);
+  // v2.11: auto range's rule and same-frame re-reads (set_range auto_policy).
+  const autoPolicy = range.auto_policy && typeof range.auto_policy === 'object' ? (range.auto_policy as Record<string, unknown>) : null;
+  const ruleNow: 'v2' | 'legacy' = autoPolicy?.rule === 'legacy' ? 'legacy' : 'v2';
+  const hdrNow = autoPolicy?.hdr !== false;
   const knownRows = num(range.rfb_known_rows) ?? 0;
   const saturatedRows = num(range.saturated_rows);
 
@@ -134,6 +138,10 @@ export function VrefCards({ status, disabled, busy, send }: { status: Record<str
   const calTableRows = num(range.cal_table_rows);
   const calibrated = calTableRows !== null ? calTableRows > 0 : rfbValid;
   const [leakDraft, setLeakDraft] = useState(leakNow);
+  const [ruleDraft, setRuleDraft] = useState<'v2' | 'legacy'>(ruleNow);
+  const [hdrDraft, setHdrDraft] = useState(hdrNow);
+  useEffect(() => { setRuleDraft(ruleNow); }, [ruleNow]);
+  useEffect(() => { setHdrDraft(hdrNow); }, [hdrNow]);
   // The reading mode is chosen from a menu and sent with Apply.
   const [modeDraft, setModeDraft] = useState<RangeMode>(modeNow);
   const [sweepStart, setSweepStart] = useState('100');
@@ -374,6 +382,46 @@ export function VrefCards({ status, disabled, busy, send }: { status: Record<str
                   {running('rfb_measure') ? t('running') : ds('rfbMeasure')}
                 </button>
               </div>
+            ) : null}
+            {autoPolicy ? (
+              <>
+                <div className="field-grid three">
+                  <Field label={ds('autoPolicyRule')}>
+                    {(id) => (
+                      <Select id={id} value={ruleDraft} disabled={working} onChange={(e) => setRuleDraft(e.target.value === 'legacy' ? 'legacy' : 'v2')}>
+                        <option value="v2">{ds('autoPolicyRule_v2')}</option>
+                        <option value="legacy">{ds('autoPolicyRule_legacy')}</option>
+                      </Select>
+                    )}
+                  </Field>
+                  <div className="vref-check">
+                    <OnOffRow checked={hdrDraft} disabled={working || ruleDraft === 'legacy'} onChange={setHdrDraft} title={ds('autoPolicyHdr')} />
+                  </div>
+                  <div className="vref-check">
+                    <button
+                      className="button"
+                      type="button"
+                      disabled={working || (ruleDraft === ruleNow && hdrDraft === hdrNow)}
+                      onClick={() => void ask(ds('rangeApply'), { command: 'set_range', auto_policy: { rule: ruleDraft, hdr: hdrDraft } })}
+                    >
+                      {ds('rangeApply')}
+                    </button>
+                  </div>
+                </div>
+                <p className="field-note">{ds('autoPolicyHint')}</p>
+                {ruleNow === 'v2' ? (
+                  <p className="field-note">
+                    {ds('autoPolicyStatus', {
+                      clip: num(range.auto_clip_drops) ?? 0,
+                      early: num(range.auto_early_drops) ?? 0,
+                      raise: num(range.auto_raises) ?? 0,
+                      hdr: num(range.hdr_frames) ?? 0,
+                      us: num(range.hdr_last_us) ?? 0,
+                      out: num(range.out_of_range_cells) ?? 0,
+                    })}
+                  </p>
+                ) : null}
+              </>
             ) : null}
             {autoCeilingBy === 'strap' && strapState && strapState !== 'clear' ? (
               <p className={strapState === 'loaded' || strapState === 'unverified' ? 'notice warning' : 'field-note'}>
