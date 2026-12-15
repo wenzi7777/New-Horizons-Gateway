@@ -112,16 +112,34 @@ export function SwitchRow({ checked, onChange, title, copy, disabled }: { checke
 
 /** An on/off setting as a select ("On" / "Off"). It edits a draft only: the
  * setting reaches the device with its card's Apply button. */
-export function OnOffRow({ checked, onChange, title, copy, disabled }: { checked: boolean; onChange: (next: boolean) => void; title: string; copy?: ReactNode; disabled?: boolean }) {
+/** A switch for an on/off setting. It only edits a draft: the setting reaches
+ * the device with an Apply button (the card's, or OnOffApply's), never on the
+ * flip itself. Same markup and classes as the Desktop's Switch.tsx Toggle. */
+export function Toggle({ id, checked, onChange, label, disabled }: { id?: string; checked: boolean; onChange: (next: boolean) => void; label: string; disabled?: boolean }) {
   const { t } = useStudio();
   return (
+    <button
+      id={id}
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      disabled={disabled}
+      className={`toggle${checked ? ' on' : ''}`}
+      onClick={() => onChange(!checked)}
+    >
+      <span className="toggle-track" aria-hidden="true">
+        <span className="toggle-thumb" />
+      </span>
+      <span className="toggle-text">{checked ? t('valueOn') : t('valueOff')}</span>
+    </button>
+  );
+}
+
+export function OnOffRow({ checked, onChange, title, copy, disabled }: { checked: boolean; onChange: (next: boolean) => void; title: string; copy?: ReactNode; disabled?: boolean }) {
+  return (
     <Field label={title} hint={copy}>
-      {(id) => (
-        <Select id={id} value={checked ? 'on' : 'off'} disabled={disabled} onChange={(event) => onChange(event.target.value === 'on')}>
-          <option value="on">{t('valueOn')}</option>
-          <option value="off">{t('valueOff')}</option>
-        </Select>
-      )}
+      {(id) => <Toggle id={id} checked={checked} disabled={disabled} label={title} onChange={onChange} />}
     </Field>
   );
 }
@@ -134,10 +152,7 @@ export function OnOffApply({ checked, disabled, pending, label, onApply }: { che
   useEffect(() => setDraft(checked), [checked]);
   return (
     <span className={`onoff-apply${pending ? ' pending' : ''}`} onClick={(event) => event.stopPropagation()}>
-      <Select value={draft ? 'on' : 'off'} disabled={disabled || pending} aria-label={label} onChange={(event) => setDraft(event.target.value === 'on')}>
-        <option value="on">{t('valueOn')}</option>
-        <option value="off">{t('valueOff')}</option>
-      </Select>
+      <Toggle checked={draft} disabled={disabled || pending} label={label} onChange={setDraft} />
       <button type="button" className="button compact" title={label} disabled={disabled || pending || draft === checked} onClick={() => onApply(draft)}>
         {t('apply')}
       </button>

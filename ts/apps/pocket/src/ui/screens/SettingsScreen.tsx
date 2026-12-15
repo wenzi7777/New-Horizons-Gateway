@@ -26,6 +26,7 @@ import {
   StatusDot,
   SwitchRow,
   TextField,
+  Toggle,
   type Tone,
 } from '../components/primitives';
 import { formatBytes, formatTime, isValidPocketId, isValidServerUrl } from '../format';
@@ -195,17 +196,7 @@ function WiredEnableCard() {
       <Card>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <Body style={{ flex: 1 }}>{wt('enableTitle')}</Body>
-          <View style={{ width: 96 }}>
-            <Select
-              label={wt('enableTitle')}
-              options={[
-                { value: 'on' as const, label: t('onOffOn') },
-                { value: 'off' as const, label: t('onOffOff') },
-              ]}
-              value={draft ? 'on' : 'off'}
-              onChange={(v) => setDraft(v === 'on')}
-            />
-          </View>
+          <Toggle label={wt('enableTitle')} value={draft} onValueChange={setDraft} />
           <Button label={wt('apply')} compact disabled={draft === settings.wiredEnabled} onPress={() => void save({ wiredEnabled: draft }, true)} />
         </View>
         <Caption>{wt('enableSettingHint')}</Caption>

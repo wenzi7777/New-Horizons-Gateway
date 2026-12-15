@@ -8,8 +8,7 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import type { DeviceView } from '@nhgw/host';
 
-import { Badge, Button, Caption, Card, SectionHeader } from './primitives';
-import { ChoiceSegment } from './ChoiceSegment';
+import { Badge, Button, Caption, Card, SectionHeader, Toggle } from './primitives';
 import { useI18n } from '../i18n';
 
 export function DevModeCard({
@@ -47,16 +46,7 @@ export function DevModeCard({
           </View>
         ) : null}
         <Caption>{t('devModeCopy')}</Caption>
-        <ChoiceSegment<'on' | 'off'>
-          options={[
-            { value: 'on', label: t('onOffOn') },
-            { value: 'off', label: t('onOffOff') },
-          ]}
-          value={draft}
-          onChange={setDraft}
-          disabled={offline || busy}
-          accessibilityLabel={t('devModeTitle')}
-        />
+        <Toggle label={t('devModeTitle')} value={draft === 'on'} onValueChange={(on) => setDraft(on ? 'on' : 'off')} disabled={offline || busy} />
         <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginTop: 8 }}>
           <Button label={t('onOffApply')} variant="primary" busy={busy} disabled={offline || !differs} onPress={() => void apply()} />
         </View>

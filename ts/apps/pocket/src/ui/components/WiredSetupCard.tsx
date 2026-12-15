@@ -23,7 +23,7 @@ import { useI18n } from '../i18n';
 import { useStore, useStoreSelector } from '../store';
 import { useTheme } from '../theme';
 import { isWiredDevice, useWired, useWiredT } from '../wired';
-import { Body, Button, Caption, Card, Divider, ListRow, Notice, SectionHeader, TextField } from './primitives';
+import { Body, Button, Caption, Card, Divider, ListRow, Notice, SectionHeader, TextField, Toggle } from './primitives';
 import { Select } from './Select';
 
 const OTHER = '\u0000other';
@@ -95,10 +95,6 @@ export function WiredSetupCard({ uid }: { uid: string }) {
   const ssid = choice === OTHER ? manualSsid.trim() : choice;
   const chosen = networks.find((n) => n.ssid === choice);
   const needsPassword = choice === OTHER || !chosen?.open;
-  const onOff = [
-    { value: 'on' as const, label: t('onOffOn') },
-    { value: 'off' as const, label: t('onOffOff') },
-  ];
 
   const join = async () => {
     if (!ssid) return;
@@ -127,16 +123,12 @@ export function WiredSetupCard({ uid }: { uid: string }) {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <Cable size={18} color={colors.accent} />
           <Body style={{ flex: 1 }}>{wt('forwardLabel')}</Body>
-          <View style={{ width: 96 }}>
-            <Select label={wt('forwardLabel')} options={onOff} value={forward ? 'on' : 'off'} onChange={(v) => setForward(v === 'on')} />
-          </View>
+          <Toggle label={wt('forwardLabel')} value={forward} onValueChange={setForward} />
           <Button label={wt('apply')} compact disabled={forward === wired.forward} onPress={() => void store.setWiredForward(forward)} />
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <Body style={{ flex: 1 }}>{wt('pauseChargeLabel')}</Body>
-          <View style={{ width: 96 }}>
-            <Select label={wt('pauseChargeLabel')} options={onOff} value={pauseCharge ? 'on' : 'off'} onChange={(v) => setPauseCharge(v === 'on')} />
-          </View>
+          <Toggle label={wt('pauseChargeLabel')} value={pauseCharge} onValueChange={setPauseCharge} />
           <Button label={wt('apply')} compact disabled={pauseCharge === wired.pauseCharge} onPress={() => void store.setWiredPauseCharge(pauseCharge)} />
         </View>
       </Card>

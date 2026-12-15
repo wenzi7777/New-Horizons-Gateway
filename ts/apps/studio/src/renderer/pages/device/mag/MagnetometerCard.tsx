@@ -10,7 +10,7 @@ import { useEffect, useState } from 'react';
 import { Compass } from 'lucide-react';
 import { calibrationDue, MAG_CAL_INTERVAL_CHOICES, magnetometerHint, type MagCalibrationStatus } from '@nhgw/host';
 
-import { Card, Field, Notice, Select, useConfirm } from '../../../components/ui';
+import { Card, Field, Notice, Select, Toggle, useConfirm } from '../../../components/ui';
 import { magClearCalibrationCommand, magCommand } from '../../../lib/commands';
 import { useStudio } from '../../../state/studio';
 import { MagCalibrationWizard, magModeLabel, type MagSend } from './MagCalibrationWizard';
@@ -171,12 +171,7 @@ export function MagnetometerCard({
         <>
           <div className="field-grid">
             <Field label={m('magnetometer')} hint={enabledDraft === 'on' && !enabled ? m('magEnableNeedsCalibration') : undefined}>
-              {(id) => (
-                <Select id={id} value={enabledDraft} disabled={disabled || running} onChange={(event) => setEnabledDraft(event.target.value)}>
-                  <option value="on">{m('magOn')}</option>
-                  <option value="off">{m('magOff')}</option>
-                </Select>
-              )}
+              {(id) => <Toggle id={id} checked={enabledDraft === 'on'} disabled={disabled || running} label={m('magnetometer')} onChange={(on) => setEnabledDraft(on ? 'on' : 'off')} />}
             </Field>
             <Field label={m('magCalInterval')}>
               {(id) => (
