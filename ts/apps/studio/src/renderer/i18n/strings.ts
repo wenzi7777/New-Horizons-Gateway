@@ -329,8 +329,6 @@ const en = {
 
   // Live
   liveCopy: 'Up to four devices side by side.',
-  liveChoose: 'Devices to show',
-  liveNoSelection: 'Choose up to four devices to watch.',
   liveLimit: 'Up to four devices at once.',
   liveMax: 'Max',
   liveMean: 'Mean',
@@ -352,7 +350,6 @@ const en = {
   view3dUnavailable: '3D needs WebGL, which is not available here.',
   heatmapLabel: 'Pressure heatmap of {device}',
   removeFromLive: 'Remove from view',
-  colourScale: 'Colour scale',
 
   // Recordings
   recordingsCopy: 'Recordings made on this computer, by device and day.',
@@ -772,8 +769,6 @@ const ja = {
   calWorkbenchLaterCopy: '本格的な圧力キャリブレーション（セッション、基準荷重、カーブ、セルの確認）は NH Studio バージョン 2 で対応予定です。それまでは New Horizons Desktop アプリをお使いください。',
 
   liveCopy: '最大 4 台のデバイスを並べて表示します。',
-  liveChoose: '表示するデバイス',
-  liveNoSelection: '表示するデバイスを 4 台まで選んでください。',
   liveLimit: '同時に表示できるのは 4 台までです。',
   liveMax: '最大',
   liveMean: '平均',
@@ -795,7 +790,6 @@ const ja = {
   view3dUnavailable: '3D 表示には WebGL が必要ですが、この環境では使えません。',
   heatmapLabel: '{device} の圧力ヒートマップ',
   removeFromLive: '表示から外す',
-  colourScale: 'カラースケール',
 
   recordingsCopy: 'このコンピューターで録画したデータを、デバイスと日付ごとに表示します。',
   noRecordings: '録画はまだありません。デバイスの画面かライブから開始できます。',
@@ -1209,8 +1203,6 @@ const zhCN = {
   calWorkbenchLaterCopy: '完整的压力校准（会话、参考负载、曲线、单元检查）将在 NH Studio 第 2 版中提供。在此之前，请使用 New Horizons Desktop 应用。',
 
   liveCopy: '最多可并排显示 4 台设备。',
-  liveChoose: '要显示的设备',
-  liveNoSelection: '请选择最多 4 台要查看的设备。',
   liveLimit: '最多同时显示 4 台设备。',
   liveMax: '最大',
   liveMean: '平均',
@@ -1232,7 +1224,6 @@ const zhCN = {
   view3dUnavailable: '3D 视图需要 WebGL，但当前环境不可用。',
   heatmapLabel: '{device} 的压力热力图',
   removeFromLive: '从视图中移除',
-  colourScale: '色标',
 
   recordingsCopy: '在这台电脑上进行的录制，按设备和日期排列。',
   noRecordings: '还没有录制。可以在设备页面或实时画面中开始录制。',

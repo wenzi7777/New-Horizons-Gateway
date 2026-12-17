@@ -8,6 +8,10 @@ import { useEffect, useRef } from 'react';
 import { cssColorForValue, type PressureRange } from '../lib/pressureColor';
 import { clamp, fitProfileRect, profilePoints, type Profile } from '../areas/profiles/model';
 
+const FONT = 'system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
+const CELL_TEXT = '#101317';
+const CELL_LABEL = 'rgba(16, 19, 23, 0.62)';
+
 const imageCache = new Map<string, HTMLImageElement>();
 function cachedImage(src: string, onLoad: () => void): HTMLImageElement | null {
   let img = imageCache.get(src);
@@ -31,6 +35,8 @@ export function Heatmap({
   maxHeight,
   profile,
   pinLabels,
+  showValues = false,
+  indices,
 }: {
   values: readonly number[] | null;
   rows: number;
@@ -43,14 +49,18 @@ export function Heatmap({
   profile?: Pick<Profile, 'sensors' | 'background' | 'display'> | null;
   /** The pin each drawn row (A..) and column (D..) is scanned on, shown in a gutter. */
   pinLabels?: { rows: readonly string[]; cols: readonly string[] } | null;
+  /** Write each value in its cell / dot, and the sensor's P number, where they fit (the Desktop's Live 2D). */
+  showValues?: boolean;
+  /** The stream index each drawn cell shows (row-major, after mirror / transpose), for its P number. */
+  indices?: readonly number[] | null;
 }) {
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const sizeRef = useRef({ width: 0, height: 0 });
   const usesProfile = Boolean(profile && profilePoints(profile, null, values?.length ?? Infinity).length);
   const pins = pinLabels && pinLabels.rows.length === rows && pinLabels.cols.length === cols ? pinLabels : null;
-  const latest = useRef({ values, rows, cols, range, profile: usesProfile ? profile! : null, pins });
-  latest.current = { values, rows, cols, range, profile: usesProfile ? profile! : null, pins };
+  const latest = useRef({ values, rows, cols, range, profile: usesProfile ? profile! : null, pins, showValues, indices });
+  latest.current = { values, rows, cols, range, profile: usesProfile ? profile! : null, pins, showValues, indices };
 
   const draw = () => {
     const canvas = canvasRef.current;
@@ -59,7 +69,7 @@ export function Heatmap({
     if (width <= 0 || height <= 0) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    const { values: v, rows: r, cols: c, range: rg, profile: pf, pins: pl } = latest.current;
+    const { values: v, rows: r, cols: c, range: rg, profile: pf, pins: pl, showValues: sv, indices: ix } = latest.current;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
       canvas.width = Math.round(width * dpr);
@@ -75,9 +85,26 @@ export function Heatmap({
       for (const p of profilePoints(pf, v, v ? v.length : Infinity)) {
         ctx.globalAlpha = v ? 0.92 : 0.35;
         ctx.fillStyle = cssColorForValue(v ? p.value : rg.min, rg);
+        const x = fit.offsetX + p.xRatio * fit.drawWidth;
+        const y = fit.offsetY + p.yRatio * fit.drawHeight;
         ctx.beginPath();
-        ctx.arc(fit.offsetX + p.xRatio * fit.drawWidth, fit.offsetY + p.yRatio * fit.drawHeight, dot, 0, Math.PI * 2);
+        ctx.arc(x, y, dot, 0, Math.PI * 2);
         ctx.fill();
+        // The Desktop's dot map: the sensor's label above its value, inside the dot.
+        if (sv && v && dot >= 9) {
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = CELL_TEXT;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          const big = dot >= 14;
+          ctx.font = `600 ${Math.max(8, Math.min(12, dot * 0.55))}px ${FONT}`;
+          ctx.fillText(p.value.toFixed(0), x, big ? y + dot * 0.22 : y);
+          if (big) {
+            ctx.font = `600 ${Math.max(7, Math.min(10, dot * 0.4))}px ${FONT}`;
+            ctx.fillStyle = CELL_LABEL;
+            ctx.fillText(p.label, x, y - dot * 0.36);
+          }
+        }
       }
       ctx.globalAlpha = 1;
       return;
@@ -100,6 +127,10 @@ export function Heatmap({
       ctx.restore();
     }
     const radius = Math.min(4, cell * 0.18);
+    const side = cell - gap;
+    // As the Desktop: too small to read means not drawn (dense grids stay plain).
+    const showText = Boolean(sv && v) && side >= 30;
+    const showLabels = Boolean(sv && v) && side >= 24;
     for (let row = 0; row < r; row++) {
       for (let col = 0; col < c; col++) {
         const value = v ? (v[row * c + col] ?? 0) : rg.min;
@@ -112,6 +143,24 @@ export function Heatmap({
         if (typeof ctx.roundRect === 'function') ctx.roundRect(x, y, s, s, radius);
         else ctx.rect(x, y, s, s);
         ctx.fill();
+        if (showLabels) {
+          // The sensor's P number (the CSV column), in the corner.
+          const index = ix ? ix[row * c + col] : row * c + col;
+          if (index !== undefined) {
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'top';
+            ctx.font = `600 ${Math.max(8, Math.min(10, s * 0.2))}px ${FONT}`;
+            ctx.fillStyle = CELL_LABEL;
+            ctx.fillText(`P${index + 1}`, x + 3, y + 2);
+          }
+        }
+        if (showText) {
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.font = `${Math.max(9, Math.min(13, s * 0.26))}px ${FONT}`;
+          ctx.fillStyle = CELL_TEXT;
+          ctx.fillText(value.toFixed(s >= 46 ? 1 : 0), x + s / 2, y + s / 2 + (showLabels ? s * 0.08 : 0));
+        }
       }
     }
     ctx.globalAlpha = 1;
@@ -149,18 +198,6 @@ export function Heatmap({
   return (
     <div ref={wrapRef} className="heatmap">
       <canvas ref={canvasRef} role="img" aria-label={label} />
-    </div>
-  );
-}
-
-/** The colour scale as a gradient bar with its range. */
-export function ColourScale({ range, label }: { range: PressureRange; label: string }) {
-  const stops = [0, 0.25, 0.5, 0.75, 1].map((f) => `${cssColorForValue(range.min + f * (range.max - range.min), range)} ${f * 100}%`);
-  return (
-    <div className="colour-scale" role="img" aria-label={`${label}: ${range.min}–${range.max}`}>
-      <span className="mono">{range.min}</span>
-      <span className="colour-scale-bar" style={{ background: `linear-gradient(90deg, ${stops.join(', ')})` }} />
-      <span className="mono">{range.max}</span>
     </div>
   );
 }

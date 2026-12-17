@@ -906,6 +906,10 @@ export class MockStudioApi implements StudioApi {
     this.emit();
   }
 
+  async openDataFolder(): Promise<void> {
+    await this.sleep(100);
+  }
+
   async chooseDataFolder(): Promise<string | null> {
     await this.sleep(300);
     const next = this.settings.dataFolder.endsWith('NH Studio') ? '/Volumes/LabData/NH Studio recordings' : '/Users/lab/Documents/NH Studio';

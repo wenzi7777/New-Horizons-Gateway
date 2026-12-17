@@ -86,10 +86,9 @@ export function formatRoute(route: Route): string {
 /** Live view: at most four devices side by side. */
 export const MAX_LIVE_DEVICES = 4;
 
-/** Toggle a device in the live selection, keeping order and the limit. */
-export function toggleLiveDevice(selection: readonly string[], uid: string): string[] {
-  if (selection.includes(uid)) return selection.filter((u) => u !== uid);
-  if (selection.length >= MAX_LIVE_DEVICES) return [...selection];
+/** Add a device's card to the live view (at the end), keeping the limit; one already there stays. */
+export function addLiveDevice(selection: readonly string[], uid: string): string[] {
+  if (!uid || selection.includes(uid) || selection.length >= MAX_LIVE_DEVICES) return [...selection];
   return [...selection, uid];
 }
 

@@ -65,6 +65,8 @@ export interface DesktopPorts {
   /** Folder picker starting at `current`; the chosen absolute path or null. */
   chooseFolder(current: string, sender: SenderLike): Promise<string | null>;
   showItemInFolder(path: string): void;
+  /** Open a folder in Finder / Explorer (created first if missing). */
+  openFolder(path: string): Promise<void>;
   openExternal(url: string): Promise<void>;
   /** The zip's default file name for a recording. */
   zipName(recordingId: string): string;
@@ -309,6 +311,7 @@ export function registerStudioIpc(ipc: IpcMainLike, backend: StudioBackend, desk
       await backend.updateSettings({ dataFolder: folder });
       return folder;
     },
+    [CH.openDataFolder]: () => desktop.openFolder(backend.snapshot().settings.dataFolder),
     [CH.openExternal]: (_event, url) => desktop.openExternal(externalUrl(url)),
     [CH.wiredForward]: (_event, on) => {
       if (typeof on !== 'boolean') throw new Error('invalid_switch');

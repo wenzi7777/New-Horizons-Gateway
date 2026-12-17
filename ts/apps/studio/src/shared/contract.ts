@@ -92,6 +92,8 @@ export interface StudioApi {
   deleteRecording(recordingId: string): Promise<void>;
   /** Folder picker for the data folder; resolves with the new path or null. */
   chooseDataFolder(): Promise<string | null>;
+  /** Open the data folder in Finder / Explorer. */
+  openDataFolder(): Promise<void>;
   openExternal(url: string): Promise<void>;
 
   /** The wired (USB) device: relay it to the server or not. */

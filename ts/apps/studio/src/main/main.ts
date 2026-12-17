@@ -7,6 +7,7 @@
 // The renderer is sandboxed and reaches the host only through the preload's
 // window.nhStudio (ipc.ts).
 import { execFile, spawn } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { homedir, release as osRelease } from 'node:os';
 
@@ -225,6 +226,11 @@ function main(): void {
       return result.canceled || !result.filePaths[0] ? null : result.filePaths[0];
     },
     showItemInFolder: (path) => shell.showItemInFolder(path),
+    async openFolder(path) {
+      mkdirSync(path, { recursive: true });
+      const error = await shell.openPath(path);
+      if (error) throw new Error(error);
+    },
     openExternal: (url) => shell.openExternal(url),
     zipName: (recordingId) => StudioController.zipName(recordingId),
   });

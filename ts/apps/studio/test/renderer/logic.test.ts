@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { RecordingSummary } from '../../src/shared/contract';
 import { clockView, deviceSettingsView, updatePhaseKey } from '../../src/renderer/lib/deviceDetails';
 import { formatBytes, formatDuration, groupByDay, isValidServerUrl, isValidStudioId, relativeDay } from '../../src/renderer/lib/format';
-import { type Route, DEFAULT_ROUTE, formatRoute, liveColumns, NAV_ITEMS, parseRoute, toggleLiveDevice } from '../../src/renderer/lib/navigation';
+import { type Route, DEFAULT_ROUTE, formatRoute, liveColumns, NAV_ITEMS, parseRoute, addLiveDevice } from '../../src/renderer/lib/navigation';
 import { finishOp, OP_LOG_LIMIT, payloadSummary, startOp } from '../../src/renderer/lib/opLog';
 import { activeRecordingCount, groupRecordingsByDevice } from '../../src/renderer/lib/recordings';
 import { timelinePaths } from '../../src/renderer/components/TimelineChart';
@@ -32,8 +32,9 @@ describe('navigation', () => {
     expect(parseRoute('#/live/a,b,c,d,e')).toEqual({ area: 'live', uids: ['a', 'b', 'c', 'd'] });
   });
   it('live selection is limited to four; columns', () => {
-    expect(toggleLiveDevice(['a', 'b', 'c', 'd'], 'e')).toEqual(['a', 'b', 'c', 'd']);
-    expect(toggleLiveDevice(['a', 'b'], 'a')).toEqual(['b']);
+    expect(addLiveDevice(['a', 'b', 'c', 'd'], 'e')).toEqual(['a', 'b', 'c', 'd']);
+    expect(addLiveDevice(['a', 'b'], 'a')).toEqual(['a', 'b']);
+    expect(addLiveDevice(['a'], 'b')).toEqual(['a', 'b']);
     expect([1, 2, 3, 4].map(liveColumns)).toEqual([1, 2, 3, 2]);
   });
 });

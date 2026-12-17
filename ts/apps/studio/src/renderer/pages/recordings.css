@@ -1,0 +1,148 @@
+/* The Recordings page's Finder window: what the shared .finder-* styles
+   (areas/tools/tools-terminal-files.css) lack, from the Desktop's CSV export
+   page (New-Horizons-Desktop styles.css .finder-*). */
+.recordings-finder .finder-body {
+  grid-template-columns: auto minmax(0, 1fr) minmax(300px, 36%);
+}
+
+.recordings-finder .finder-list-head,
+.recordings-finder .finder-row {
+  grid-template-columns: minmax(140px, 1fr) 150px 74px 96px;
+}
+
+.recordings-finder .finder-name .tag {
+  flex: none;
+}
+
+.finder-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 8px;
+  padding: 0 8px;
+  height: 28px;
+  border-radius: 7px;
+  background: rgba(118, 118, 128, 0.12);
+  color: var(--text-muted);
+}
+
+.finder-search input {
+  width: 150px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  outline: none;
+}
+
+.finder-search:focus-within {
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.finder-icon.folder {
+  color: #3d8fe0;
+  fill: rgba(61, 143, 224, 0.22);
+}
+
+.finder-icon.recording {
+  color: #3d8fe0;
+}
+
+.finder-preview-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.finder-preview-subhead {
+  margin: 0;
+  font-size: 13px;
+}
+
+.finder-preview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.finder-info {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 0;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+}
+
+.finder-info dt {
+  color: var(--text-muted);
+}
+
+.finder-info dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.finder-pathbar {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-dim);
+}
+
+.finder-pathbar-step {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.finder-pathbar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 5px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.finder-pathbar button:hover:not(:disabled) {
+  background: rgba(118, 118, 128, 0.14);
+  color: var(--text);
+}
+
+.finder-hint {
+  margin: -6px 2px 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+@media (max-width: 1100px) {
+  .recordings-finder .finder-body {
+    grid-template-columns: auto minmax(0, 1fr) minmax(260px, 40%);
+  }
+
+  .recordings-finder .finder-list-head,
+  .recordings-finder .finder-row {
+    grid-template-columns: minmax(0, 1fr) 70px;
+  }
+
+  .recordings-finder .finder-col-modified,
+  .recordings-finder .finder-col-kind,
+  .recordings-finder .finder-row .finder-cell:nth-child(2),
+  .recordings-finder .finder-row .finder-cell:nth-child(4) {
+    display: none;
+  }
+}

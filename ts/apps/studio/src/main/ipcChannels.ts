@@ -26,6 +26,7 @@ export const CH = {
   revealRecording: 'nh-studio:reveal-recording',
   deleteRecording: 'nh-studio:delete-recording',
   chooseDataFolder: 'nh-studio:choose-data-folder',
+  openDataFolder: 'nh-studio:open-data-folder',
   openExternal: 'nh-studio:open-external',
   wiredForward: 'nh-studio:wired-forward',
   wiredPauseCharge: 'nh-studio:wired-pause-charge',

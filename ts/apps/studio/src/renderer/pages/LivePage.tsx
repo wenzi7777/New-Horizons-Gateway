@@ -1,29 +1,32 @@
 // Live: the Desktop's Visualization page (pages/VisualizationPage.tsx) for
-// up to four devices side by side. Each card has its own 3D surface / 2D
-// heatmap toggle, sensor-layout profile, row/column mirror, dot size, and
-// the Desktop's stats (samples, device and render FPS, max P, COP). Range
-// presets and "Show COP" apply to every card.
+// up to four devices side by side. Cards are added with "Add device view"
+// (a search dialog, as the Desktop) and kept for the next time; ticked cards
+// record / stop together. Each card has its own 3D surface / 2D heatmap
+// (values in the cells) toggle, sensor-layout profile, row/column mirror,
+// dot size, and the Desktop's stats (samples, device and render FPS, max P,
+// COP). Range presets and "Show COP" apply to every card.
 //
 // Range: "Auto" (the default) follows the largest value on the page
 // (@nhgw/host autoRange), stepped a few times a second. The last choice is
 // kept (localStorage) for the next time.
 
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { autoRangeOf, frameMaxOf, ImuHistory, initialAutoRange, liveReadingMode, normalizeRangeChoice, stepAutoRange, type RangeChoice, type RangeUnit, magCardText, magnetometerCardView, matrixPinLabels, profilePoints, readingModeText } from '@nhgw/host';
-import { Circle, Square, X } from 'lucide-react';
+import { Circle, Plus, Square, X } from 'lucide-react';
 
 import type { DeviceView } from '../../shared/contract';
-import { ColourScale, Heatmap } from '../components/Heatmap';
+import { Heatmap } from '../components/Heatmap';
 import { ImuPanels } from '../components/ImuPanels';
-import { Field, Notice, Segmented, StatusDot, Checkbox, NumberInput, Select, Slider, useConfirm } from '../components/ui';
+import { Field, Notice, Segmented, StatusDot, Checkbox, NumberInput, Select, Slider, TextInput, useConfirm } from '../components/ui';
 import { useRecordGuard } from '../components/wired/useWired';
 import { RecordingElapsed } from '../components/RecordingElapsed';
 import { useAreaT } from '../areas/i18n';
 import { computeCop, computePointsCop, interpolateGrid, mirrorProfileSensors, transformGrid, transformPinLabels } from '../lib/visualization';
 import { LIVE_STRINGS } from './liveStrings';
 import './live.css';
-import { formatValue } from '../lib/format';
-import { liveColumns, MAX_LIVE_DEVICES, toggleLiveDevice, type Route } from '../lib/navigation';
+import { formatAgo, formatValue } from '../lib/format';
+import { connectionRank, connectionStateOf } from '../lib/deviceStatus';
+import { addLiveDevice, liveColumns, MAX_LIVE_DEVICES, type Route } from '../lib/navigation';
 import { clampRange, DEFAULT_RANGE, presetIndexForRange, RANGE_PRESETS, type PressureRange } from '../lib/pressureColor';
 import { useLiveFrame, useStudio } from '../state/studio';
 import { useDeviceProfile, useProfileList, useProfilesClient } from '../areas/profiles/hooks';
@@ -50,12 +53,44 @@ function saveRangeChoice(choice: RangeChoice): void {
   }
 }
 
+const VIEWS_STORAGE_KEY = 'nhstudio.live.views.v1';
+
+function loadLiveViews(): string[] {
+  try {
+    const parsed: unknown = JSON.parse(window.localStorage.getItem(VIEWS_STORAGE_KEY) ?? '[]');
+    return Array.isArray(parsed) ? parsed.filter((uid): uid is string => typeof uid === 'string' && uid !== '').slice(0, MAX_LIVE_DEVICES) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveLiveViews(uids: readonly string[]): void {
+  try {
+    window.localStorage.setItem(VIEWS_STORAGE_KEY, JSON.stringify(uids));
+  } catch {
+    // Kept for this run only.
+  }
+}
+
 export default function LivePage({ route, navigate }: Props) {
-  const { t, snapshot } = useStudio();
+  const { t, snapshot, exec, api } = useStudio();
   const devices = snapshot?.devices ?? [];
-  // Default: the first online devices with a matrix, when nothing is chosen.
-  const chosen = route.uids.length ? route.uids : devices.filter((d) => d.online && d.matrix).slice(0, 2).map((d) => d.uid);
+  // The cards on the page, as the Desktop keeps them: added from "Add device
+  // view", removed with ×, remembered for the next time.
+  const [chosen, setChosen] = useState<string[]>(loadLiveViews);
+  useEffect(() => saveLiveViews(chosen), [chosen]);
+  // A device page's "Live" link lands here as #/live/<uid>: add that card
+  // (kept if already open) and drop the link, so a reload does not repeat it.
+  const requestedKey = route.uids.join(',');
+  useEffect(() => {
+    if (!route.uids.length) return;
+    setChosen((current) => route.uids.reduce((list, uid) => (list.includes(uid) ? list : addLiveDevice(list, uid)), current));
+    navigate({ area: 'live', uids: [] });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [requestedKey]);
   const selected = chosen.map((uid) => devices.find((d) => d.uid === uid)).filter((d): d is DeviceView => Boolean(d));
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(() => new Set());
+  const [addOpen, setAddOpen] = useState(false);
   const [saved] = useState(loadRangeChoice);
   const [range, setRange] = useState<PressureRange>(() => (saved === 'auto' ? autoRangeOf(initialAutoRange('mV')) : saved));
   const [custom, setCustom] = useState(() => saved !== 'auto' && presetIndexForRange(saved) < 0);
@@ -100,27 +135,35 @@ export default function LivePage({ route, navigate }: Props) {
     if (next) setRange(next);
   }, [custom, draft]);
 
-  const setSelection = (uids: string[]) => navigate({ area: 'live', uids });
+  const tickedShown = selected.filter((d) => ticked.has(d.uid));
+  // "Rec Selected" / "Stop Selected": the ticked cards that are not already so.
+  const recordTicked = async (on: boolean) => {
+    for (const d of tickedShown) {
+      if (d.recording.enabled === on || d.recording.finishing || (on && !d.online)) continue;
+      await exec(on ? t('startRecording') : t('stopRecording'), () => api.setRecording(d.uid, on), {
+        uid: d.uid,
+        success: on ? t('recordingStarted') : t('recordingStopped'),
+      });
+    }
+  };
 
   return (
     <div className="stack live-page">
-      <div className="toolbar">
-        <fieldset className="chooser">
-          <legend>{t('liveChoose')}</legend>
-          <div className="chip-list">
-            {devices.map((d) => {
-              const on = chosen.includes(d.uid);
-              const full = !on && chosen.length >= MAX_LIVE_DEVICES;
-              return (
-                <label key={d.uid} className={`chip toggle${on ? ' on' : ''}${full ? ' disabled' : ''}`} title={full ? t('liveLimit') : undefined}>
-                  <Checkbox checked={on} disabled={full} onChange={() => setSelection(toggleLiveDevice(chosen, d.uid))} />
-                  <StatusDot state={d.online ? 'online' : 'offline'} />
-                  {d.displayName}
-                </label>
-              );
-            })}
-          </div>
-        </fieldset>
+      <section className="visualization-toolbar card">
+        <button className="button primary" type="button" onClick={() => setAddOpen(true)}>
+          <Plus size={14} aria-hidden="true" />
+          {lt('addDeviceView')}
+        </button>
+        <button className="button danger" type="button" disabled={tickedShown.length === 0} onClick={() => void recordTicked(true)}>
+          {lt('recSelected')}
+        </button>
+        <button className="button" type="button" disabled={tickedShown.length === 0} onClick={() => void recordTicked(false)}>
+          {lt('stopSelected')}
+        </button>
+        <label className="viz-switch">
+          <Checkbox checked={showCop} onChange={(e) => setShowCop(e.target.checked)} />
+          <span>{lt('showCop')}</span>
+        </label>
         <div className="toolbar-controls">
           <Field label={t('liveRange')}>
             {(id) => (
@@ -158,18 +201,18 @@ export default function LivePage({ route, navigate }: Props) {
               <Field label={t('rangeMax')}>{(id) => <NumberInput id={id} min={0} max={4990} value={draft.max} onChange={(e) => setDraft({ ...draft, max: e.target.value })} />}</Field>
             </div>
           ) : null}
-          <label className="viz-switch">
-            <Checkbox checked={showCop} onChange={(e) => setShowCop(e.target.checked)} />
-            <span>{lt('showCop')}</span>
-          </label>
         </div>
-      </div>
-      <ColourScale range={range} label={t('colourScale')} />
+      </section>
       {no3d ? <Notice kind="warning">{lt('webglUnavailable')}</Notice> : null}
 
       {selected.length === 0 ? (
-        <div className="empty-state">
-          <p>{devices.length ? t('liveNoSelection') : t('noDevices')}</p>
+        <div className="card visualization-empty-state">
+          <h3>{lt('noDeviceViews')}</h3>
+          <p>{lt('noDeviceViewsCopy')}</p>
+          <button className="button primary" type="button" onClick={() => setAddOpen(true)}>
+            <Plus size={14} aria-hidden="true" />
+            {lt('addDeviceView')}
+          </button>
         </div>
       ) : (
         <div className="live-grid" style={{ gridTemplateColumns: `repeat(${liveColumns(selected.length)}, minmax(0, 1fr))` }}>
@@ -180,13 +223,113 @@ export default function LivePage({ route, navigate }: Props) {
               range={range}
               showCop={showCop}
               no3d={no3d}
+              ticked={ticked.has(d.uid)}
+              onTick={(on) =>
+                setTicked((current) => {
+                  const next = new Set(current);
+                  if (on) next.add(d.uid);
+                  else next.delete(d.uid);
+                  return next;
+                })
+              }
               onUnavailable3d={() => setNo3d(true)}
               onPeak={onPeak}
-              onRemove={() => setSelection(chosen.filter((u) => u !== d.uid))}
+              onRemove={() => setChosen((current) => current.filter((u) => u !== d.uid))}
             />
           ))}
         </div>
       )}
+      {addOpen ? (
+        <AddDeviceDialog
+          devices={devices}
+          added={chosen}
+          onAdd={(uid) => {
+            setChosen((current) => addLiveDevice(current, uid));
+            setAddOpen(false);
+          }}
+          onClose={() => setAddOpen(false)}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/** The Desktop's "Add device view" dialog: search, then one card per device (reachable first). */
+function AddDeviceDialog({ devices, added, onAdd, onClose }: { devices: readonly DeviceView[]; added: readonly string[]; onAdd: (uid: string) => void; onClose: () => void }) {
+  const { t, locale } = useStudio();
+  const lt = useAreaT(LIVE_STRINGS);
+  const [filter, setFilter] = useState('');
+  const titleId = useId();
+  const full = added.length >= MAX_LIVE_DEVICES;
+  const now = Date.now();
+  const candidates = useMemo(() => {
+    const query = filter.trim().toLowerCase();
+    return devices
+      .filter((d) => !query || d.uid.toLowerCase().includes(query) || d.displayName.toLowerCase().includes(query) || d.nickname.toLowerCase().includes(query))
+      .map((d) => ({ device: d, isAdded: added.includes(d.uid) }))
+      .sort(
+        (a, b) =>
+          connectionRank({ connectionState: connectionStateOf(a.device), mode: a.device.mode }) - connectionRank({ connectionState: connectionStateOf(b.device), mode: b.device.mode }) ||
+          Number(a.isAdded) - Number(b.isAdded) ||
+          a.device.displayName.localeCompare(b.device.displayName, locale),
+      );
+  }, [devices, added, filter, locale]);
+  return (
+    <div
+      className="modal-backdrop"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <div
+        className="modal-panel add-device-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            event.stopPropagation();
+            onClose();
+          }
+        }}
+      >
+        <div className="add-device-head">
+          <div>
+            <h3 id={titleId}>{lt('addDeviceView')}</h3>
+            <p className="muted">{lt('addDeviceViewCopy')}</p>
+          </div>
+          <button className="button" type="button" onClick={onClose}>
+            {t('cancel')}
+          </button>
+        </div>
+        <TextInput type="search" autoFocus value={filter} placeholder={lt('searchDevices')} aria-label={lt('searchDevices')} onChange={(e) => setFilter(e.target.value)} />
+        {full ? <Notice kind="info">{t('liveLimit')}</Notice> : null}
+        <div className="add-device-grid">
+          {devices.length === 0 ? <p className="empty">{t('noDevices')}</p> : null}
+          {devices.length > 0 && candidates.length === 0 ? <p className="empty">{lt('noDevicesMatchFilter')}</p> : null}
+          {candidates.map(({ device: d, isAdded }) => (
+            <button key={d.uid} type="button" className={`device-pick-card${d.online ? '' : ' is-offline'}`} disabled={isAdded || full} onClick={() => onAdd(d.uid)}>
+              <span className="device-pick-head">
+                <StatusDot state={d.online ? 'online' : 'offline'} />
+                <strong>{d.displayName}</strong>
+                <span className={`tag ${d.online ? 'accent' : ''}`}>{d.online ? lt('live') : lt('offline')}</span>
+              </span>
+              <span className="device-pick-uid mono">{d.uid}</span>
+              <span className="device-pick-meta">
+                {d.hardwareModel ? <span>{d.hardwareModel}</span> : null}
+                {d.firmwareVersion ? <span>{d.firmwareVersion}</span> : null}
+                {d.matrix ? (
+                  <span>
+                    {d.matrix.rows} × {d.matrix.cols}
+                  </span>
+                ) : null}
+                {d.online ? <span>{t('fpsValue', { fps: d.fps })}</span> : d.lastSeenMs ? <span>{t('lastSeen', { time: formatAgo(d.lastSeenMs, now) })}</span> : null}
+              </span>
+              <span className="device-pick-footer">{isAdded ? lt('deviceAlreadyAdded') : lt('addDeviceView')}</span>
+            </button>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
@@ -198,6 +341,8 @@ function LivePanel({
   range,
   showCop,
   no3d,
+  ticked,
+  onTick,
   onRemove,
   onUnavailable3d,
   onPeak,
@@ -206,6 +351,8 @@ function LivePanel({
   range: PressureRange;
   showCop: boolean;
   no3d: boolean;
+  ticked: boolean;
+  onTick: (on: boolean) => void;
   onRemove: () => void;
   onUnavailable3d: () => void;
   onPeak: (uid: string, max: number | null, unit: RangeUnit) => void;
@@ -301,9 +448,12 @@ function LivePanel({
     <article className="card live-panel visualization-device-card" aria-label={device.displayName}>
       {dialog}
       <header className="live-head viz-card-head">
-        <StatusDot state={device.online ? 'online' : 'offline'} />
-        <h3 className="viz-card-name">{device.displayName}</h3>
-        {device.displayName !== device.uid ? <span className="viz-card-uid mono">{device.uid}</span> : null}
+        <label className="viz-card-title">
+          <Checkbox checked={ticked} onChange={(e) => onTick(e.target.checked)} aria-label={`${lt('recSelected')}: ${device.displayName}`} />
+          <StatusDot state={device.online ? 'online' : 'offline'} />
+          <h3 className="viz-card-name">{device.displayName}</h3>
+          {device.displayName !== device.uid ? <span className="viz-card-uid mono">{device.uid}</span> : null}
+        </label>
         <span className="spacer" />
         <span className={`tag viz-card-status ${badge}`}>{badgeLabel}</span>
         {rec.enabled ? (
@@ -425,7 +575,7 @@ function LivePanel({
           <Surface3D values={surface?.values ?? null} rows={surface?.rows ?? rows} cols={surface?.cols ?? cols} range={range} label={label} onUnavailable={onUnavailable3d} />
         </Suspense>
       ) : (
-        <Heatmap values={values} rows={rows} cols={cols} range={range} label={label} maxHeight={520} profile={shownProfile} pinLabels={pinLabels} />
+        <Heatmap values={values} rows={rows} cols={cols} range={range} label={label} maxHeight={520} profile={shownProfile} pinLabels={pinLabels} showValues indices={usesProfile ? null : (grid?.indices ?? null)} />
       )}
       {!device.online ? <p className="muted">{t('deviceOffline')}</p> : device.matrix && !frame ? <p className="muted">{lt('noData')}</p> : null}
     </article>

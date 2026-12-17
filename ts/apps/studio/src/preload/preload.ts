@@ -104,6 +104,7 @@ const api: StudioApi = {
   revealRecording: (recordingId) => invoke(CH.revealRecording, recordingId),
   deleteRecording: (recordingId) => invoke(CH.deleteRecording, recordingId),
   chooseDataFolder: () => invoke(CH.chooseDataFolder),
+  openDataFolder: () => invoke(CH.openDataFolder),
   openExternal: (url) => invoke(CH.openExternal, url),
   setWiredForward: (on) => invoke(CH.wiredForward, on),
   setWiredPauseCharge: (pause) => invoke(CH.wiredPauseCharge, pause),

@@ -152,13 +152,17 @@ function setup(overrides: Partial<DesktopPorts> = {}, trusted = true) {
   const ipc = new FakeIpc();
   const timers = new FakeTimers();
   const backend = makeBackend();
-  const desktop: DesktopPorts & { shown: string[]; opened: string[] } = {
+  const desktop: DesktopPorts & { shown: string[]; opened: string[]; folders: string[] } = {
     shown: [],
     opened: [],
+    folders: [],
     saveZip: async (name) => `/Users/me/Downloads/${name}`,
     chooseFolder: async () => '/Volumes/Lab/NH Studio',
     showItemInFolder(path) {
       this.shown.push(path);
+    },
+    async openFolder(path) {
+      this.folders.push(path);
     },
     async openExternal(url) {
       this.opened.push(url);
@@ -280,6 +284,8 @@ describe('registerStudioIpc', () => {
     expect(desktop.shown).toEqual([`/data/recordings/${id}`]);
     expect(await ipc.invoke(win, CH.chooseDataFolder)).toBe('/Volumes/Lab/NH Studio');
     expect(backend.calls).toContainEqual(['updateSettings', { dataFolder: '/Volumes/Lab/NH Studio' }]);
+    await ipc.invoke(win, CH.openDataFolder);
+    expect(desktop.folders).toEqual([backend.snapshot().settings.dataFolder]);
     await ipc.invoke(win, CH.openExternal, 'https://github.com/wenzi7777');
     expect(desktop.opened).toEqual(['https://github.com/wenzi7777']);
     await expect(ipc.invoke(win, CH.openExternal, 'file:///etc/passwd')).rejects.toThrow('invalid_url');
