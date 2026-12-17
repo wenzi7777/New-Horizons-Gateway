@@ -36,9 +36,7 @@ describe.skipIf(!hasLibrary)('the vendored SDK matches NHOS-App-Library (run sdk
 
   it('the authoring guide and the example apps are identical', () => {
     const copies: [string, string][] = [['docs/authoring.md', join(LIBRARY, 'docs', 'authoring.md')]];
-    for (const app of EXAMPLE_FLOWS as string[]) copies.push([`examples/${app}.ts`, join(LIBRARY, 'apps', app, 'app.ts')]);
-    for (const app of EXAMPLE_READOUTS as string[]) copies.push([`examples/${app}.readout.json`, join(LIBRARY, 'apps', app, 'readout.json')]);
-    for (const app of EXAMPLE_PANELS as string[]) copies.push([`examples/${app}.panel.json`, join(LIBRARY, 'apps', app, 'panel.json')]);
+    for (const app of [...EXAMPLE_FLOWS, ...EXAMPLE_READOUTS, ...EXAMPLE_PANELS] as string[]) copies.push([`examples/${app}.nhs`, join(LIBRARY, 'apps', app, 'app.nhs')]);
     expect(readdirSync(join(VENDORED, 'examples')).sort()).toEqual(copies.slice(1).map(([name]) => name.slice('examples/'.length)).sort());
     for (const [vendored, original] of copies) expect(readFileSync(join(VENDORED, vendored), 'utf8'), vendored).toBe(readFileSync(original, 'utf8'));
   });
@@ -46,9 +44,9 @@ describe.skipIf(!hasLibrary)('the vendored SDK matches NHOS-App-Library (run sdk
   it('compiles every library app to its published bytes', () => {
     const appsDir = join(LIBRARY, 'apps');
     for (const id of readdirSync(appsDir)) {
-      const source = join(appsDir, id, 'app.ts');
+      const source = join(appsDir, id, 'app.nhs');
       if (!existsSync(source)) continue;
-      const analysis = sdk.analyzeFlow(readFileSync(source, 'utf8'));
+      const analysis = sdk.analyzeSource(readFileSync(source, 'utf8'));
       expect(analysis.ok, `${id}: ${JSON.stringify(analysis.diagnostics)}`).toBe(true);
       expect(new TextDecoder().decode(analysis.bytes ?? new Uint8Array()), id).toBe(readFileSync(join(appsDir, id, 'app.nha'), 'utf8'));
     }

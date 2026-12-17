@@ -38,12 +38,13 @@ function main() {
   }
   // Beside index.mjs as index.d.mts, TypeScript resolves the SDK's types without allowJs.
   copyFileSync(join(source, 'index.d.ts'), join(HERE, 'lib', 'index.d.mts'));
-  // The app API an app.ts is checked against: completion and the Reference tab read it.
+  // The app API an app.nhs is checked against: completion and the Reference tab read it.
   copyFileSync(join(source, 'types', 'nhos.d.ts'), join(HERE, 'types', 'nhos.d.ts'));
   copyFileSync(join(library, 'docs', 'authoring.md'), join(HERE, 'docs', 'authoring.md'));
-  for (const app of EXAMPLE_FLOWS) copyFileSync(join(library, 'apps', app, 'app.ts'), join(HERE, 'examples', `${app}.ts`));
-  for (const app of EXAMPLE_READOUTS) copyFileSync(join(library, 'apps', app, 'readout.json'), join(HERE, 'examples', `${app}.readout.json`));
-  for (const app of EXAMPLE_PANELS) copyFileSync(join(library, 'apps', app, 'panel.json'), join(HERE, 'examples', `${app}.panel.json`));
+  // Every example is an app.nhs, whatever its kind: <id>.nhs.
+  for (const app of [...EXAMPLE_FLOWS, ...EXAMPLE_READOUTS, ...EXAMPLE_PANELS]) {
+    copyFileSync(join(library, 'apps', app, 'app.nhs'), join(HERE, 'examples', `${app}.nhs`));
+  }
   let commit = 'unknown';
   let dirty = '';
   try {

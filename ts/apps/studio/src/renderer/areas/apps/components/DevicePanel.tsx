@@ -42,7 +42,7 @@ import { LedDot, OledPanel, StripPixels } from './IndicatorViews';
 type Props = {
   analysis: Analysis;
   source: string;
-  /** The source's file name in fault locations ("app.ts"). */
+  /** The source's file name in fault locations ("app.nhs"). */
   filename: string;
   cellCount: number;
   onRevealLine: (line: number) => void;

@@ -11,6 +11,8 @@
 //   brand/macos/      nh-studio.icns (Big Sur grid: 824 px body on 1024)
 //   brand/windows/    nh-studio.ico (16-256, PNG-compressed entries), the
 //                     installer wizard sidebar/header BMPs
+//   brand/files/      the NH App file icons Studio registers (.nhs source,
+//                     .nha package): svg, 1024 png, .icns and .ico each
 //   brand/beta/       the same set with the BETA strip, for vX.Y.Z-beta.N
 //                     builds (Studio's electron-builder.config.cjs and
 //                     Pocket's app.config.js pick it from the version)
@@ -27,13 +29,17 @@ import { fileURLToPath } from 'node:url';
 
 import { Resvg } from '@resvg/resvg-js';
 
-import { brandIconShapes } from '../packages/ui-tokens/src/brand.ts';
+import { brandIconShapes, fileIconShapes } from '../packages/ui-tokens/src/brand.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const OUT = resolve(here, '../../brand');
 
 function scene(name, { small = false, parts = 'all', mono = null, beta = false } = {}) {
-  return brandIconShapes(name, { small, parts, mono, beta })
+  return paths(brandIconShapes(name, { small, parts, mono, beta }));
+}
+
+function paths(shapes) {
+  return shapes
     .map((s) =>
       s.stroke
         ? `<path d="${s.d}" fill="none" stroke="${s.stroke}" stroke-width="${s.strokeWidth}" stroke-linecap="round" stroke-linejoin="round"${s.opacity !== undefined ? ` opacity="${s.opacity}"` : ''}/>`
@@ -236,5 +242,31 @@ appCopy('pocket/assets/favicon.png', png(svg('pocket', { radius: 22, small: true
 appCopy('pocket/assets/beta/icon.png', png(svg('pocket', { beta: true }), 1024));
 appCopy('pocket/assets/beta/android-icon-foreground.png', png(svg('pocket', { ...adaptive, parts: 'foreground', beta: true }), 1024));
 appCopy('pocket/assets/beta/android-icon-monochrome.png', png(svg('pocket', { ...adaptive, parts: 'foreground', mono: '#ffffff', beta: true }), 1024));
+
+// NH App files (Studio's fileAssociations): transparent around the shape,
+// which already leaves the margins a document icon wants.
+const fileSvg = (kind, size, small) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="${size}" height="${size}">
+  <title>.${kind}</title>
+  ${paths(fileIconShapes(kind, { small }))}
+</svg>
+`;
+for (const kind of ['nhs', 'nha']) {
+  write(`files/${kind}.svg`, fileSvg(kind, 100, false));
+  write(`files/${kind}-1024.png`, png(fileSvg(kind, 100, false), 1024));
+  write(`files/${kind}.ico`, ico([16, 24, 32, 48, 64, 128, 256].map((size) => ({ size, data: png(fileSvg(kind, 100, smallAt(size)), size) }))));
+  const iconset = mkdtempSync(join(tmpdir(), `nh-${kind}-`));
+  const iconsetDir = join(iconset, `${kind}.iconset`);
+  mkdirSync(iconsetDir);
+  for (const base of [16, 32, 128, 256, 512]) {
+    for (const s of [1, 2]) writeFileSync(join(iconsetDir, `icon_${base}x${base}${s === 2 ? '@2x' : ''}.png`), png(fileSvg(kind, 100, base * s <= 32), base * s));
+  }
+  try {
+    execFileSync('iconutil', ['-c', 'icns', iconsetDir, '-o', join(OUT, `files/${kind}.icns`)]);
+  } catch (error) {
+    console.warn(`iconutil unavailable (${error.message}); skipped files/${kind}.icns`);
+  } finally {
+    rmSync(iconset, { recursive: true, force: true });
+  }
+}
 
 console.log(`icons written to ${OUT}${icnsWritten ? '' : ' (no .icns)'} and the apps' bundled copies`);

@@ -3,7 +3,7 @@
 狀態：草案（2026-12-15），尚未動工。
 
 ## Context
-NH IDE 目前內建在 Desktop（瀏覽器）與 NH Studio（Electron）裡：寫 `app.ts`、編譯、模擬、
+NH IDE 目前內建在 Desktop（瀏覽器）與 NH Studio（Electron）裡：寫 `app.nhs`、編譯、模擬、
 在設備上執行並看主控台 / 變數 / 輸出。想讓習慣 VS Code 的人（以及用 Copilot / Claude、git、
 多檔專案的人）不必離開編輯器就能做同樣的事。
 
@@ -12,8 +12,9 @@ NH IDE 目前內建在 Desktop（瀏覽器）與 NH Studio（Electron）裡：�
   Node（`sdk/bin/nhos.mjs`）和瀏覽器（Desktop / Studio 的 vendored 副本）跑。VS Code 擴充主機
   就是 Node，`compileSource` / `analyzeFlow` / `validatePackage` / `VmSimulator` /
   `linemap.mjs`（`sourcePosition`、`formatPc`）都能直接 import。
-- **型別現成。** `sdk/types/nhos.d.ts` 本來就是給編輯器的；掛進專案 tsconfig 後，VS Code 內建
-  TypeScript 就有自動完成與 hover。
+- **型別現成。** `sdk/types/nhos.d.ts` 本來就是給編輯器的。`.nhs` 的內容就是 TypeScript 子集，
+  擴充把 `.nhs` 註冊成語言並交給內建 TypeScript 服務（或自帶 language server 載入 `nhos.d.ts`），
+  就有自動完成與 hover。
 - **設備端不用改。** Desktop 的 NH IDE 只用伺服器既有的路徑：
   - 指令：瀏覽器 WebSocket 的 `{type:"command", device_uid, payload}`（`wsClient.sendDeviceCommand`），
     或 REST `/device-command`；安裝走 `file_write_begin/chunk/finish`（`deviceFileTransfer.ts`）。
@@ -61,9 +62,9 @@ VS Code
 
 ### 第一階段：離線（不需要伺服器）
 1. **專案**
-   - 指令 `NH IDE: New App`：從 `examples`（flow / readout / panel）建資料夾，附 `tsconfig.json`
-     指向擴充內附的 `nhos.d.ts`（`typeRoots` 或 `/// <reference>`）。
-   - 偵測 workspace 裡的 `app.ts`（或 manifest）才啟用（`activationEvents`）。
+   - 指令 `NH IDE: New App`：從 `examples`（flow / readout / panel，都是 `app.nhs`）建資料夾；
+     型別由擴充內附的 `nhos.d.ts` 提供，原始碼裡不寫 `/// <reference>`。
+   - 偵測 workspace 裡的 `*.nhs` 才啟用（`activationEvents: onLanguage:nhs`）。
 2. **語言**
    - 打字（debounce）/ 存檔時跑 `analyzeFlow(source, { cellCount })`，diagnostics 的 line/col 進
      Problems。
@@ -76,7 +77,7 @@ VS Code
    - 選一個錄製的 `.data.csv`（`parseSamplesCsv`，rows/cols 從 `.meta.json` 或手填）。
    - 播放 / 暫停 / 逐幀 / 跳到 frame；顯示虛擬 OLED、狀態 LED、燈條、節點值、事件列表。
    - 有同名 `.events.csv` 時可開「比對」（`simulate --compare` 的邏輯）。
-   - `log` / `fault` 事件也寫進主控台；fault 用 `formatPc` 標出 `app.ts:行:欄`，可點擊跳轉。
+   - `log` / `fault` 事件也寫進主控台；fault 用 `formatPc` 標出 `app.nhs:行:欄`，可點擊跳轉。
 
 ### 第二階段：真機
 5. **伺服器與登入**

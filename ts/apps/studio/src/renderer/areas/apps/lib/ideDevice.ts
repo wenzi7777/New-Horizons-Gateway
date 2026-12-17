@@ -1,5 +1,5 @@
 // NH IDE's Device tab, the parts without React: which devices it may run on,
-// stream events as event entries, and where a fault's pc points in app.ts.
+// stream events as event entries, and where a fault's pc points in app.nhs.
 import type { DeviceView, StreamAppEvent } from "../../../../shared/contract";
 import { compareVersions, formatPc, sourcePosition, type LineMapEntry } from "../sdk/lib/index.mjs";
 import type { AppEventEntry } from "./deviceApps";
@@ -36,7 +36,7 @@ export function streamEventEntry(event: StreamAppEvent): AppEventEntry {
   return entry;
 }
 
-/** A fault's place: "app.ts:12:5" (or "pc N" past the map) and the line to reveal. */
+/** A fault's place: "app.nhs:12:5" (or "pc N" past the map) and the line to reveal. */
 export function faultLocation(
   filename: string,
   lines: readonly LineMapEntry[] | null | undefined,

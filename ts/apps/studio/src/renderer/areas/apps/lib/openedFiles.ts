@@ -1,4 +1,4 @@
-// Files the OS handed NH Studio (double-click a .nhapp / .nha, Open With …),
+// Files the OS handed NH Studio (double-click an .nhs / .nha, Open With …),
 // passed from the app shell (useOpenedAppFiles in App.tsx, always mounted) to
 // the page that handles them: sources to NH IDE (StudioPage), packages to the
 // App Library's install dialog (LibraryPage). Each page drains its own queue

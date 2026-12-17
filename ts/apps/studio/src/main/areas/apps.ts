@@ -1,7 +1,7 @@
 // Main-process handlers of the "apps" area (see ../../shared/areas/apps.ts):
 // the App Library client (@nhgw/host apps; cache under <userData>/app-library),
 // App Studio projects as files under <dataFolder>/apps/<project>/, and the
-// open / save dialogs, and the .nhapp / .nha files the OS opens with Studio
+// open / save dialogs, and the .nhs / .nha files the OS opens with Studio
 // (main.ts hands their paths to openedFiles). Electron is reached only through
 // AppsAreaPorts, so the handlers are testable with fakes.
 
@@ -11,7 +11,7 @@ import { basename, dirname, extname, join, resolve, sep } from 'node:path';
 
 import { apps } from '@nhgw/host';
 
-import { NHAPP_SOURCE_EXT, type AppCatalog, type AppCatalogEntry, type AppKind, type AppPackage, type AppSource, type AppsAreaApi, type ExportFile, type OpenedFile, type StudioProject } from '../../shared/areas/apps';
+import { SOURCE_EXT, type AppCatalog, type AppCatalogEntry, type AppKind, type AppPackage, type AppSource, type AppsAreaApi, type ExportFile, type OpenedFile, type StudioProject } from '../../shared/areas/apps';
 import type { AreaContext, AreaHandlers, AreaModule } from './registry';
 
 export interface AppsAreaPorts {
@@ -30,17 +30,17 @@ const MAX_PROJECT_SOURCE = 256 * 1024;
 const MAX_SOURCE_FILE = 256 * 1024;
 const MAX_README_BYTES = 256 * 1024;
 const MAX_ICON_BYTES = 256 * 1024;
-const EXPORT_NAME_RE = /^(app\.ts|readout\.json|panel\.json|app\.nha|meta\.json|README\.md)$/;
+const EXPORT_NAME_RE = /^(app\.nhs|app\.nha|README\.md)$/;
 const KINDS: readonly AppKind[] = ['flow', 'readout', 'panel'];
 const MAX_PACKAGE_FILE = 64 * 1024;
 const PACKAGE_EXT = '.nha';
-/** Beside project.json: { "path": <absolute .nhapp path> }, written only by the main process. */
+/** Beside project.json: { "path": <absolute .nhs path> }, written only by the main process. */
 const LINK_FILE = 'file.json';
 
-/** True for the files Studio opens from the OS: an app's source (.nhapp) or package (.nha). */
+/** True for the files Studio opens from the OS: an app's source (.nhs) or package (.nha). */
 export function isOpenableAppFile(path: string): boolean {
   const ext = extname(path).toLowerCase();
-  return ext === NHAPP_SOURCE_EXT || ext === PACKAGE_EXT;
+  return ext === SOURCE_EXT || ext === PACKAGE_EXT;
 }
 
 /**
@@ -52,7 +52,7 @@ export class OpenedFileQueue {
   private paths: string[] = [];
   private listener: (() => void) | null = null;
 
-  /** False (and nothing queued) for anything but a .nhapp / .nha. */
+  /** False (and nothing queued) for anything but an .nhs / .nha. */
   push(path: string): boolean {
     if (!path || !isOpenableAppFile(path)) return false;
     const full = resolve(path);
@@ -74,8 +74,13 @@ export class OpenedFileQueue {
 
 export const openedFiles = new OpenedFileQueue();
 
-export function sourceFilename(kind: AppKind): string {
-  return kind === 'flow' ? 'app.ts' : kind === 'panel' ? 'panel.json' : 'readout.json';
+/** A project's source on disk, whatever its kind. */
+export const PROJECT_SOURCE = 'app.nhs';
+/** Where projects saved before app.nhs kept their source, by kind; read once, then removed. */
+const LEGACY_SOURCES: Record<AppKind, string> = { flow: 'app.ts', readout: 'readout.json', panel: 'panel.json' };
+
+export function sourceFilename(_kind?: AppKind): string {
+  return PROJECT_SOURCE;
 }
 
 export const sha256 = async (data: Uint8Array): Promise<string> => createHash('sha256').update(data).digest('hex');
@@ -263,7 +268,7 @@ export function appsHandlers(context: Pick<AreaContext, 'controller' | 'userData
   const projectDir = (id: string) => join(projectsRoot(), id);
   const opened = options.opened ?? openedFiles;
   opened.onPush(() => context.emit?.('opened'));
-  /** Link tokens handed to the renderer -> the .nhapp path they stand for (this run only). */
+  /** Link tokens handed to the renderer -> the .nhs path they stand for (this run only). */
   const links = new Map<string, string>();
   const newLink = (path: string) => {
     const token = randomUUID();
@@ -280,11 +285,11 @@ export function appsHandlers(context: Pick<AreaContext, 'controller' | 'userData
       throw new Error('source_not_utf8');
     }
   };
-  /** The .nhapp a project is linked to, or null. */
+  /** The .nhs a project is linked to, or null (a link to a file of an older format is dropped). */
   const linkedPath = async (id: string): Promise<string | null> => {
     try {
       const path = (JSON.parse(await readFile(join(projectDir(id), LINK_FILE), 'utf8')) as { path?: unknown }).path;
-      return typeof path === 'string' && extname(path).toLowerCase() === NHAPP_SOURCE_EXT ? path : null;
+      return typeof path === 'string' && extname(path).toLowerCase() === SOURCE_EXT ? path : null;
     } catch {
       return null;
     }
@@ -395,7 +400,10 @@ export function appsHandlers(context: Pick<AreaContext, 'controller' | 'userData
           const meta = JSON.parse(await readFile(join(projectDir(name), 'project.json'), 'utf8')) as unknown;
           const kind = (meta as { kind?: AppKind }).kind;
           if (!kind || !KINDS.includes(kind)) continue;
-          const source = await readFile(join(projectDir(name), sourceFilename(kind)), 'utf8');
+          // A project saved before app.nhs still has its old file; the renderer
+          // converts the text, and the next save writes app.nhs.
+          const source = await readFile(join(projectDir(name), PROJECT_SOURCE), 'utf8')
+            .catch(() => readFile(join(projectDir(name), LEGACY_SOURCES[kind]), 'utf8'));
           const project = projectFromDisk(name, meta, source);
           if (!project) continue;
           const file = await linkedPath(name);
@@ -416,14 +424,12 @@ export function appsHandlers(context: Pick<AreaContext, 'controller' | 'userData
         await writeFile(temp, text, 'utf8');
         await rename(temp, join(dir, name));
       };
-      await write(sourceFilename(project.kind), project.source);
-      // A readout turned into a panel (or back) leaves no stale source beside it.
-      for (const kind of KINDS) {
-        if (sourceFilename(kind) !== sourceFilename(project.kind)) await rm(join(dir, sourceFilename(kind)), { force: true });
-      }
+      await write(PROJECT_SOURCE, project.source);
+      // A project saved before app.nhs leaves no old source beside it.
+      for (const kind of KINDS) await rm(join(dir, LEGACY_SOURCES[kind]), { force: true });
       const meta = { kind: project.kind, origin: project.origin, updatedAt: project.updatedAt || Date.now() };
       await write('project.json', `${JSON.stringify(meta, null, 2)}\n`);
-      // A project opened from a .nhapp keeps that file up to date.
+      // A project opened from an .nhs keeps that file up to date.
       const file = await linkedPath(project.id);
       if (file) {
         let current: string | null = null;
@@ -446,10 +452,11 @@ export function appsHandlers(context: Pick<AreaContext, 'controller' | 'userData
       await rm(projectDir(id), { recursive: true, force: true });
     },
     async openSourceFile() {
-      const path = await ports.openFile({ title: 'App source', extensions: ['nhapp', 'ts', 'json'] });
+      const path = await ports.openFile({ title: 'App source', extensions: ['nhs'] });
       if (!path) return null;
+      if (extname(path).toLowerCase() !== SOURCE_EXT) throw new Error('not_an_app_source');
       const text = await readText(path);
-      return extname(path).toLowerCase() === NHAPP_SOURCE_EXT ? { name: basename(path), text, link: newLink(path) } : { name: basename(path), text };
+      return { name: basename(path), text, link: newLink(path) };
     },
     async takeOpenedFiles() {
       const out: OpenedFile[] = [];
@@ -467,9 +474,9 @@ export function appsHandlers(context: Pick<AreaContext, 'controller' | 'userData
       const id = projectIdArg(projectId);
       if (typeof source !== 'string' || source.length > MAX_PROJECT_SOURCE) throw new Error('invalid_project_source');
       const base = typeof defaultName === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(defaultName) ? defaultName : 'app';
-      const chosen = await ports.saveFile({ title: 'NH App source', defaultName: `${base}${NHAPP_SOURCE_EXT}`, extensions: ['nhapp'] });
+      const chosen = await ports.saveFile({ title: 'NH App source', defaultName: `${base}${SOURCE_EXT}`, extensions: ['nhs'] });
       if (!chosen) return null;
-      const path = extname(chosen).toLowerCase() === NHAPP_SOURCE_EXT ? chosen : `${chosen}${NHAPP_SOURCE_EXT}`;
+      const path = extname(chosen).toLowerCase() === SOURCE_EXT ? chosen : `${chosen}${SOURCE_EXT}`;
       await writeAtomic(path, source);
       await writeLink(id, path);
       return basename(path);

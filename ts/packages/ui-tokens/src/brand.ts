@@ -234,3 +234,87 @@ function baseShapes(app: BrandApp, { small = false, parts = 'all', mono = null }
   if (parts === 'foreground') return shapes.filter((s) => s.layer !== 'sky');
   return shapes;
 }
+
+// ---------------------------------------------------------------------------
+// File icons: what Finder / Explorer show for NH App files (Studio's
+// fileAssociations). Same 100 x 100 box, plain paths, no fonts.
+//
+//   .nhs (app source):  a page with a folded corner, a pair of braces, and a
+//                       strip reading .nhs (monoline letters, drawn as strokes).
+//   .nha (app package): an isometric box, taped shut along the top, with the
+//                       NH Studio sky / planet / horizon printed on its left
+//                       face (mapped onto that face, so it is in perspective).
+// At 32 px and below the letters, the print's moon and the edge lines go.
+// ---------------------------------------------------------------------------
+
+export type FileIconKind = 'nhs' | 'nha';
+
+const FILE_COLORS = { page: '#f2fbf6', pageEdge: '#bfe2d2', ink: '#1f6b54', sky: '#0b111c', planet: '#5fd4a3', ground: '#103a30', moon: '#2f7a62', tape: '#f2fbf6' } as const;
+
+/** A circle as four cubic arcs (so it can be mapped onto a slanted face). */
+function circleCubic([x, y]: Pt, r: number): string {
+  const k = r * 0.5523;
+  return `M${pt([x + r, y])} C${pt([x + r, y + k])} ${pt([x + k, y + r])} ${pt([x, y + r])} C${pt([x - k, y + r])} ${pt([x - r, y + k])} ${pt([x - r, y])} C${pt([x - r, y - k])} ${pt([x - k, y - r])} ${pt([x, y - r])} C${pt([x + k, y - r])} ${pt([x + r, y - k])} ${pt([x + r, y])} Z`;
+}
+
+/** Every "x,y" pair of an absolute M/L/Q/C/Z path, through an affine map. */
+function mapPath(d: string, map: (p: Pt) => Pt): string {
+  return d.replace(/(-?[\d.]+),(-?[\d.]+)/g, (_, x: string, y: string) => pt(map([Number(x), Number(y)])));
+}
+
+function nhsShapes(small: boolean): BrandShape[] {
+  const c = FILE_COLORS;
+  const page = 'M22,6 L64,6 L82,24 L82,92 Q82,96 78,96 L26,96 Q22,96 22,92 Z';
+  const out: BrandShape[] = [
+    { d: page, fill: c.page, layer: 'scene' },
+    { d: page, stroke: c.pageEdge, strokeWidth: small ? 3 : 1.5, layer: 'scene' },
+    { d: 'M64,6 L64,20 Q64,24 68,24 L82,24 Z', fill: c.pageEdge, layer: 'scene' },
+    {
+      d: 'M45,32 Q40,32 40,37 L40,42 Q40,45 36,45 Q40,45 40,48 L40,53 Q40,58 45,58 M59,32 Q64,32 64,37 L64,42 Q64,45 68,45 Q64,45 64,48 L64,53 Q64,58 59,58',
+      stroke: c.ink,
+      strokeWidth: small ? 6 : 4,
+      layer: 'scene',
+    },
+    { d: 'M22,70 L82,70 L82,92 Q82,96 78,96 L26,96 Q22,96 22,92 Z', fill: c.ink, layer: 'badge' },
+  ];
+  if (!small) {
+    // ".nhs": baseline 88, x-height 80, ascender 75.
+    out.push({ d: circleCubic([35.5, 87], 1.5), fill: c.page, layer: 'badge' });
+    out.push({
+      d: 'M40,88 L40,80 M40,83 Q40,80 44,80 Q48,80 48,83 L48,88 M51,75 L51,88 M51,83 Q51,80 55,80 Q59,80 59,83 L59,88 M68.5,81.2 Q67.5,80 65.8,80 Q62.5,80 62.5,82 Q62.5,83.8 65.8,84 Q69,84.2 69,86 Q69,88 65.8,88 Q63.3,88 62.3,86.6',
+      stroke: c.page,
+      strokeWidth: 1.9,
+      layer: 'badge',
+    });
+  }
+  return out;
+}
+
+function nhaShapes(small: boolean): BrandShape[] {
+  const c = FILE_COLORS;
+  // Isometric box: top (50,12)-(86,29)-(50,46)-(14,29), 42 deep.
+  const out: BrandShape[] = [
+    { d: 'M14,29 L50,46 L50,88 L14,71 Z', fill: c.ink, layer: 'scene' },
+    { d: 'M50,46 L86,29 L86,71 L50,88 Z', fill: c.ground, layer: 'scene' },
+    { d: 'M50,12 L86,29 L50,46 L14,29 Z', fill: c.planet, layer: 'scene' },
+    // Tape: a quarter to half way across the lid, then down the right face.
+    { d: 'M41,16.25 L77,33.25 L68,37.5 L32,20.5 Z', fill: c.tape, opacity: 0.85, layer: 'scene' },
+    { d: 'M68,37.5 L77,33.25 L77,42.25 L68,46.5 Z', fill: c.tape, opacity: 0.55, layer: 'scene' },
+  ];
+  // The print, drawn in a 100 x 100 box and mapped onto the left face.
+  const face = ([x, y]: Pt): Pt => [14 + 0.36 * x, 29 + 0.17 * x + 0.42 * y];
+  const print: [string, string][] = [
+    ['M20,14 L80,14 Q88,14 88,22 L88,78 Q88,86 80,86 L20,86 Q12,86 12,78 L12,22 Q12,14 20,14 Z', c.sky],
+    [circleCubic([58, 54], 20), c.planet],
+    ...(small ? [] : ([[circleCubic([30, 30], 5), c.moon]] as [string, string][])),
+    ['M12,68 Q50,58 88,68 L88,78 Q88,86 80,86 L20,86 Q12,86 12,78 Z', c.ink],
+  ];
+  for (const [d, fill] of print) out.push({ d: mapPath(d, face), fill, layer: 'badge' });
+  if (!small) out.push({ d: 'M14,29 L50,46 L86,29 M50,46 L50,88', stroke: c.sky, strokeWidth: 1, opacity: 0.35, layer: 'badge' });
+  return out;
+}
+
+/** A file icon's shapes, painted in order. */
+export function fileIconShapes(kind: FileIconKind, { small = false }: { small?: boolean } = {}): BrandShape[] {
+  return kind === 'nhs' ? nhsShapes(small) : nhaShapes(small);
+}

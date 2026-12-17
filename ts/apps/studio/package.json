@@ -1,7 +1,7 @@
 {
   "name": "@nhgw/studio",
   "productName": "NH Studio",
-  "version": "2.27.0",
+  "version": "2.28.0",
   "private": true,
   "description": "New Horizons Studio: manage TIA-CTL devices on this computer, record, and relay to the New Horizons server.",
   "main": "dist/main/main.cjs",
@@ -32,14 +32,16 @@
     "asar": true,
     "fileAssociations": [
       {
-        "ext": "nhapp",
+        "ext": "nhs",
+        "icon": "../../../brand/files/nhs.icns",
         "name": "NH App Source",
         "description": "NH App source (opens in NH IDE)",
         "role": "Editor",
-        "mimeType": "application/x-nhapp"
+        "mimeType": "application/x-nhs"
       },
       {
         "ext": "nha",
+        "icon": "../../../brand/files/nha.icns",
         "name": "NH App Package",
         "description": "NH App package (installs to a device)",
         "role": "Viewer",

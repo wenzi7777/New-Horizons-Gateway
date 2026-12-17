@@ -65,7 +65,7 @@ beforeEach(() => {
   routes = new Map([
     [`${BASE}/index.json`, { status: 200, body: encode(JSON.stringify({ apps: [{ id: 'demo', version: '1.0.0', icon_url: `${BASE}/apps/demo/icon.svg`, package: { url: `${BASE}/dist/demo/demo-1.0.0.nha`, sha256: PKG_SHA, size: PKG_BYTES.length } }] })) }],
     [`${BASE}/dist/demo/demo-1.0.0.nha`, { status: 200, body: PKG_BYTES }],
-    [`${BASE}/apps/demo/app.ts`, { status: 200, body: encode('app demo {}\n') }],
+    [`${BASE}/apps/demo/app.nhs`, { status: 200, body: encode('app demo {}\n') }],
     [`${BASE}/apps/demo/README.md`, { status: 200, body: encode('# Demo') }],
     [`${BASE}/apps/demo/icon.svg`, { status: 200, body: encode('<svg/>'), headers: { 'content-type': 'text/plain' } }],
   ]);
@@ -83,21 +83,31 @@ describe('projects', () => {
     expect(await h.listProjects!()).toEqual([]);
     await h.saveProject!(project({ origin: { appId: 'demo', version: '1.0.0', packageSha256: 'ab' } }));
     const folderPath = join(dataFolder, 'apps', 'p1');
-    expect(readFileSync(join(folderPath, 'app.ts'), 'utf8')).toBe('app demo {}\n');
+    expect(readFileSync(join(folderPath, 'app.nhs'), 'utf8')).toBe('app demo {}\n');
     expect(JSON.parse(readFileSync(join(folderPath, 'project.json'), 'utf8'))).toEqual({ kind: 'flow', origin: { appId: 'demo', version: '1.0.0', packageSha256: 'ab' }, updatedAt: 5 });
     expect(await h.listProjects!()).toEqual([project({ origin: { appId: 'demo', version: '1.0.0', packageSha256: 'ab' } })]);
     await h.deleteProject!('p1');
     expect(existsSync(folderPath)).toBe(false);
   });
 
-  it('newest first, and a readout turned panel leaves no stale source', async () => {
+  it('newest first, every kind in one app.nhs, and an old source file is replaced', async () => {
     const h = handlers();
     await h.saveProject!(project({ id: 'old', updatedAt: 1 }));
-    await h.saveProject!(project({ id: 'view', kind: 'readout', source: '{"kind":"readout"}', updatedAt: 9 }));
-    await h.saveProject!(project({ id: 'view', kind: 'panel', source: '{"kind":"panel"}', updatedAt: 10 }));
-    expect(readdirSync(join(dataFolder, 'apps', 'view')).sort()).toEqual(['panel.json', 'project.json']);
+    await h.saveProject!(project({ id: 'view', kind: 'readout', source: 'export const readout = {};', updatedAt: 9 }));
+    writeFileSync(join(dataFolder, 'apps', 'view', 'panel.json'), '{}');
+    await h.saveProject!(project({ id: 'view', kind: 'panel', source: 'export const panel = {};', updatedAt: 10 }));
+    expect(readdirSync(join(dataFolder, 'apps', 'view')).sort()).toEqual(['app.nhs', 'project.json']);
     const listed = (await h.listProjects!()) as StudioProject[];
     expect(listed.map((p) => [p.id, p.kind])).toEqual([['view', 'panel'], ['old', 'flow']]);
+  });
+
+  it('still lists a project saved before app.nhs from its old file', async () => {
+    const h = handlers();
+    const old = join(dataFolder, 'apps', 'legacy');
+    mkdirSync(old, { recursive: true });
+    writeFileSync(join(old, 'project.json'), JSON.stringify({ kind: 'panel', updatedAt: 3 }));
+    writeFileSync(join(old, 'panel.json'), '{"kind":"panel"}');
+    expect(((await h.listProjects!()) as StudioProject[])[0]).toMatchObject({ id: 'legacy', kind: 'panel', source: '{"kind":"panel"}' });
   });
 
   it('skips folders that are not projects instead of failing', async () => {
@@ -134,24 +144,24 @@ describe('dialogs', () => {
   it('opens a source file, or nothing when cancelled', async () => {
     const h = handlers();
     expect(await h.openSourceFile!()).toBeNull();
-    opened = join(dir, 'tilt.ts');
-    writeFileSync(opened, 'export const manifest = { id: "tilt" };');
-    expect(await h.openSourceFile!()).toEqual({ name: 'tilt.ts', text: 'export const manifest = { id: "tilt" };' });
-    opened = join(dir, 'tilt.nhapp');
+    opened = join(dir, 'tilt.nhs');
     writeFileSync(opened, 'src');
-    expect(await h.openSourceFile!()).toMatchObject({ name: 'tilt.nhapp', text: 'src', link: expect.any(String) });
+    expect(await h.openSourceFile!()).toMatchObject({ name: 'tilt.nhs', text: 'src', link: expect.any(String) });
+    opened = join(dir, 'tilt.ts');
+    writeFileSync(opened, 'src');
+    await expect(h.openSourceFile!()).rejects.toThrow('not_an_app_source');
   });
 
   it('exports only the App Library file names into <folder>/<appId>/', async () => {
     const h = handlers();
     const files = [
-      { filename: 'app.ts', content: 'src' },
+      { filename: 'app.nhs', content: 'src' },
       { filename: 'app.nha', content: new Uint8Array([1, 2, 3]) },
     ];
     expect(await h.exportFiles!('demo', files)).toBeNull();
     folder = join(dir, 'out');
     expect(await h.exportFiles!('demo', files)).toBe(join(folder, 'demo'));
-    expect(readFileSync(join(folder, 'demo', 'app.ts'), 'utf8')).toBe('src');
+    expect(readFileSync(join(folder, 'demo', 'app.nhs'), 'utf8')).toBe('src');
     expect([...readFileSync(join(folder, 'demo', 'app.nha'))]).toEqual([1, 2, 3]);
     await expect(h.exportFiles!('demo', [{ filename: '../evil.sh', content: 'x' }])).rejects.toThrow('invalid_filename');
     await expect(h.exportFiles!('../demo', files)).rejects.toThrow('invalid_id');
@@ -176,7 +186,7 @@ describe('library', () => {
     expect(catalog.source).toBe('remote');
     expect(await h.libraryApp!('demo')).toMatchObject({ id: 'demo' });
     expect(await h.libraryPackage!('demo')).toMatchObject({ id: 'demo', data_hex: Buffer.from(PKG_BYTES).toString('hex') });
-    expect(await h.librarySource!('demo')).toMatchObject({ filename: 'app.ts', source: 'app demo {}\n' });
+    expect(await h.librarySource!('demo')).toMatchObject({ filename: 'app.nhs', source: 'app demo {}\n' });
     expect(await h.libraryReadme!(`${BASE}/apps/demo/README.md`)).toBe('# Demo');
     expect(await h.libraryReadme!(`${BASE}/apps/demo/missing.md`)).toBeNull();
     expect(await h.libraryIcon!(`${BASE}/apps/demo/icon.svg`)).toBe(`data:image/svg+xml;base64,${Buffer.from('<svg/>').toString('base64')}`);
@@ -210,21 +220,22 @@ describe('library', () => {
   });
 });
 
-describe('files the OS opens (.nhapp / .nha)', () => {
-  it('queues only .nhapp and .nha, once each, and tells the window', async () => {
+describe('files the OS opens (.nhs / .nha)', () => {
+  it('queues only .nhs and .nha, once each, and tells the window', async () => {
     const h = handlers();
-    expect(isOpenableAppFile('/a/b.NHAPP')).toBe(true);
+    expect(isOpenableAppFile('/a/b.NHS')).toBe(true);
+    expect(isOpenableAppFile('/a/b.nhapp')).toBe(false);
     expect(isOpenableAppFile('/a/b.nha')).toBe(true);
     expect(queue.push('.')).toBe(false);
     expect(queue.push(join(dir, 'app.ts'))).toBe(false);
-    const source = join(dir, 'tilt.nhapp');
+    const source = join(dir, 'tilt.nhs');
     writeFileSync(source, 'export const manifest = { id: "tilt" };');
     expect(queue.push(source)).toBe(true);
     expect(queue.push(source)).toBe(true);
     expect(emitted).toEqual(['opened', 'opened']);
     const files = (await h.takeOpenedFiles!()) as { type: string; name: string; text: string; link: string }[];
     expect(files).toHaveLength(1);
-    expect(files[0]).toMatchObject({ type: 'source', name: 'tilt.nhapp', text: 'export const manifest = { id: "tilt" };', link: expect.any(String) });
+    expect(files[0]).toMatchObject({ type: 'source', name: 'tilt.nhs', text: 'export const manifest = { id: "tilt" };', link: expect.any(String) });
     expect(await h.takeOpenedFiles!()).toEqual([]);
   });
 
@@ -236,25 +247,25 @@ describe('files the OS opens (.nhapp / .nha)', () => {
     writeFileSync(bad, '{"nhapp":1}');
     queue.push(pkg);
     queue.push(bad);
-    queue.push(join(dir, 'missing.nhapp'));
+    queue.push(join(dir, 'missing.nhs'));
     const files = (await h.takeOpenedFiles!()) as unknown[];
     expect(files[0]).toMatchObject({ type: 'package', name: 'demo.nha', pkg: { id: 'demo', sha256: PKG_SHA } });
     expect(files[1]).toEqual({ type: 'error', name: 'bad.nha', error: 'missing_manifest' });
-    expect(files[2]).toEqual({ type: 'error', name: 'missing.nhapp', error: 'file_not_found' });
+    expect(files[2]).toEqual({ type: 'error', name: 'missing.nhs', error: 'file_not_found' });
   });
 
-  it('writes a linked project back to its .nhapp, and finds it again on the next open', async () => {
+  it('writes a linked project back to its .nhs, and finds it again on the next open', async () => {
     const h = handlers();
-    const source = join(dir, 'tilt.nhapp');
+    const source = join(dir, 'tilt.nhs');
     writeFileSync(source, 'one');
     queue.push(source);
     const [file] = (await h.takeOpenedFiles!()) as { link: string; projectId?: string }[];
     expect(file!.projectId).toBeUndefined();
-    expect(await h.linkProjectFile!('p1', file!.link)).toBe('tilt.nhapp');
+    expect(await h.linkProjectFile!('p1', file!.link)).toBe('tilt.nhs');
     await h.saveProject!(project({ source: 'one' }));
     await h.saveProject!(project({ source: 'two' }));
     expect(readFileSync(source, 'utf8')).toBe('two');
-    expect(((await h.listProjects!()) as StudioProject[])[0]).toMatchObject({ id: 'p1', file: 'tilt.nhapp' });
+    expect(((await h.listProjects!()) as StudioProject[])[0]).toMatchObject({ id: 'p1', file: 'tilt.nhs' });
     // The renderer cannot point a project at a file of its choosing.
     await h.saveProject!({ ...project({ id: 'p2', source: 'x' }), file: '/etc/hosts' });
     expect(existsSync(join(dataFolder, 'apps', 'p2', 'file.json'))).toBe(false);
@@ -267,14 +278,14 @@ describe('files the OS opens (.nhapp / .nha)', () => {
     expect(readFileSync(source, 'utf8')).toBe('two');
   });
 
-  it('saves a project as a .nhapp and links it', async () => {
+  it('saves a project as a .nhs and links it', async () => {
     const h = handlers();
     expect(await h.saveSourceAs!('p1', 'src', 'tilt')).toBeNull();
     saveTo = join(dir, 'chosen');
-    expect(await h.saveSourceAs!('p1', 'src', 'tilt')).toBe('chosen.nhapp');
-    expect(readFileSync(join(dir, 'chosen.nhapp'), 'utf8')).toBe('src');
+    expect(await h.saveSourceAs!('p1', 'src', 'tilt')).toBe('chosen.nhs');
+    expect(readFileSync(join(dir, 'chosen.nhs'), 'utf8')).toBe('src');
     await h.saveProject!(project({ source: 'edited' }));
-    expect(readFileSync(join(dir, 'chosen.nhapp'), 'utf8')).toBe('edited');
+    expect(readFileSync(join(dir, 'chosen.nhs'), 'utf8')).toBe('edited');
     await expect(h.saveSourceAs!('p1', 7, 'tilt')).rejects.toThrow('invalid_project_source');
   });
 });

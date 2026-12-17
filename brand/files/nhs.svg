@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
+  <title>.nhs</title>
+  <path d="M22,6 L64,6 L82,24 L82,92 Q82,96 78,96 L26,96 Q22,96 22,92 Z" fill="#f2fbf6"/>
+    <path d="M22,6 L64,6 L82,24 L82,92 Q82,96 78,96 L26,96 Q22,96 22,92 Z" fill="none" stroke="#bfe2d2" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M64,6 L64,20 Q64,24 68,24 L82,24 Z" fill="#bfe2d2"/>
+    <path d="M45,32 Q40,32 40,37 L40,42 Q40,45 36,45 Q40,45 40,48 L40,53 Q40,58 45,58 M59,32 Q64,32 64,37 L64,42 Q64,45 68,45 Q64,45 64,48 L64,53 Q64,58 59,58" fill="none" stroke="#1f6b54" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M22,70 L82,70 L82,92 Q82,96 78,96 L26,96 Q22,96 22,92 Z" fill="#1f6b54"/>
+    <path d="M37,87 C37,87.83 36.33,88.5 35.5,88.5 C34.67,88.5 34,87.83 34,87 C34,86.17 34.67,85.5 35.5,85.5 C36.33,85.5 37,86.17 37,87 Z" fill="#f2fbf6"/>
+    <path d="M40,88 L40,80 M40,83 Q40,80 44,80 Q48,80 48,83 L48,88 M51,75 L51,88 M51,83 Q51,80 55,80 Q59,80 59,83 L59,88 M68.5,81.2 Q67.5,80 65.8,80 Q62.5,80 62.5,82 Q62.5,83.8 65.8,84 Q69,84.2 69,86 Q69,88 65.8,88 Q63.3,88 62.3,86.6" fill="none" stroke="#f2fbf6" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

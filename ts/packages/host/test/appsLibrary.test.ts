@@ -222,20 +222,20 @@ describe('sources', () => {
   it('finds the source beside dist/ and falls back to its cached copy offline', async () => {
     const { entry } = entryFor(flowPackage());
     const { http, library } = setup([entry]);
-    http.serve(`${BASE}/apps/demo/app.ts`, 'export const manifest = { id: "demo" };\n');
+    http.serve(`${BASE}/apps/demo/app.nhs`, 'export const manifest = { id: "demo" };\n');
     const source = await library.fetchSource('demo');
-    expect(source).toMatchObject({ id: 'demo', kind: 'flow', filename: 'app.ts', source: 'export const manifest = { id: "demo" };\n', package_sha256: entry.package.sha256 });
+    expect(source).toMatchObject({ id: 'demo', kind: 'flow', filename: 'app.nhs', source: 'export const manifest = { id: "demo" };\n', package_sha256: entry.package.sha256 });
     http.offline = true;
     expect((await library.fetchSource('demo')).source).toBe('export const manifest = { id: "demo" };\n');
   });
 
-  it('names readout and panel sources by kind and caps their size', async () => {
+  it('names every kind\'s source app.nhs and caps its size', async () => {
     const readout = entryFor(readoutPackage()).entry;
     const panel = entryFor(panelPackage()).entry;
     const { http, library } = setup([readout, panel]);
-    http.serve(`${BASE}/apps/scan/readout.json`, '{}');
-    http.serve(`${BASE}/apps/tasks/panel.json`, 'x'.repeat(apps.MAX_SOURCE_BYTES + 1));
-    expect((await library.fetchSource('scan')).filename).toBe('readout.json');
+    http.serve(`${BASE}/apps/scan/app.nhs`, 'export const readout = {};\n');
+    http.serve(`${BASE}/apps/tasks/app.nhs`, 'x'.repeat(apps.MAX_SOURCE_BYTES + 1));
+    expect((await library.fetchSource('scan')).filename).toBe('app.nhs');
     await expect(library.fetchSource('tasks')).rejects.toThrow('source_too_large');
   });
 

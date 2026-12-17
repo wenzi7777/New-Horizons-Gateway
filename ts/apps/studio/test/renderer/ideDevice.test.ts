@@ -1,5 +1,5 @@
 // NH IDE's Device tab: which devices it may debug, where a fault points in
-// app.ts, the app_list {outputs} values and the live event list.
+// app.nhs, the app_list {outputs} values and the live event list.
 import { describe, expect, it } from 'vitest';
 
 import { parseAppOutputs } from '../../src/renderer/areas/apps/lib/deviceApps';
@@ -33,14 +33,14 @@ describe('NH IDE fault location', () => {
     [14, 9, 7],
   ];
 
-  it('maps a fault pc to app.ts:line:col and the line to reveal', () => {
-    expect(faultLocation('app.ts', lines, 8)).toEqual({ text: 'app.ts:5:3', line: 5 });
-    expect(faultLocation('app.ts', lines, 40)).toEqual({ text: 'app.ts:9:7', line: 9 });
+  it('maps a fault pc to app.nhs:line:col and the line to reveal', () => {
+    expect(faultLocation('app.nhs', lines, 8)).toEqual({ text: 'app.nhs:5:3', line: 5 });
+    expect(faultLocation('app.nhs', lines, 40)).toEqual({ text: 'app.nhs:9:7', line: 9 });
   });
 
   it('falls back to the bare pc without a line map', () => {
-    expect(faultLocation('app.ts', null, 8)).toEqual({ text: 'pc 8', line: null });
-    expect(faultLocation('app.ts', [], undefined)).toEqual({ text: 'pc ?', line: null });
+    expect(faultLocation('app.nhs', null, 8)).toEqual({ text: 'pc 8', line: null });
+    expect(faultLocation('app.nhs', [], undefined)).toEqual({ text: 'pc ?', line: null });
   });
 });
 

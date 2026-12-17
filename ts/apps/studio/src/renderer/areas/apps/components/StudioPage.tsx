@@ -1,6 +1,6 @@
 // NH IDE (the Desktop's SdkPage; files and identifiers still say "studio"/"sdk"):
-// projects on the left, the editor (app.ts with the NHOS TypeScript subset, or
-// JSON) in the middle, Build / Emulator / Device / Reference on the right. Projects are files under <dataFolder>/apps/<project>/, saved
+// projects on the left, the editor (app.nhs: a flow, a readout or a panel) in
+// the middle, Build / Emulator / Device / Reference on the right. Projects are files under <dataFolder>/apps/<project>/, saved
 // by the main process shortly after each edit; sources open through a file
 // dialog and the App Library, and leave through Export or Install.
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -17,8 +17,8 @@ import {
   deviceTargets,
   flowTemplate,
   freshAppId,
-  isViewKind,
   kindOfFile,
+  kindOfSource,
   loadTargetKey,
   loadVirtualDevice,
   newProject,
@@ -29,14 +29,14 @@ import {
   saveTargetKey,
   saveVirtualDevice,
   sourceFilename,
-  viewKindOfSource,
+  upgradeProject,
   virtualTarget,
   writeManifestField,
   type MatrixTarget,
   type SdkKind,
   type SdkProject,
 } from '../lib/sdkProject';
-import { analyzeFlow, analyzePanel, analyzeReadout, type Analysis } from '../sdk/lib/index.mjs';
+import { analyzeFlow, analyzeReadout, type Analysis } from '../sdk/lib/index.mjs';
 import { useAppsT } from '../strings';
 import { AiPromptDialog } from './AiPromptDialog';
 import { BuildPanel } from './BuildPanel';
@@ -62,14 +62,15 @@ function useDebounced<T>(value: T, delayMs: number): T {
 
 function analyze(project: SdkProject, cellCount: number): Analysis {
   if (project.kind === 'flow') return analyzeFlow(project.source, { cellCount });
-  return project.kind === 'panel' ? analyzePanel(project.source) : analyzeReadout(project.source);
+  // A readout and a panel are read alike, by what the source exports.
+  return analyzeReadout(project.source);
 }
 
 function templateFor(kind: SdkKind): (appId: string, author: string) => string {
   return kind === 'flow' ? flowTemplate : kind === 'panel' ? panelTemplate : readoutTemplate;
 }
 
-const KIND_LABEL: Record<SdkKind, string> = { flow: 'app.ts', readout: 'readout', panel: 'panel' };
+const KIND_LABEL: Record<SdkKind, string> = { flow: 'app', readout: 'readout', panel: 'panel' };
 
 export default function StudioPage({ projectId, go }: { projectId: string | null; go: (path: string[]) => void }) {
   const t = useAppsT();
@@ -103,7 +104,8 @@ export default function StudioPage({ projectId, go }: { projectId: string | null
       .listProjects()
       .then((list) => {
         if (cancelled) return;
-        setProjects(list.length ? list : [newProject('flow', flowTemplate('my_app', loadStudioAuthor() || 'author'))]);
+        // Projects saved before app.nhs come back converted; the next save writes app.nhs.
+        setProjects(list.length ? list.map(upgradeProject) : [newProject('flow', flowTemplate('my_app', loadStudioAuthor() || 'author'))]);
       })
       .catch((error: unknown) => {
         if (cancelled) return;
@@ -158,7 +160,8 @@ export default function StudioPage({ projectId, go }: { projectId: string | null
       if (!active) return;
       setProjects((current) =>
         (current ?? []).map((project) =>
-          project.id === active.id ? { ...project, source, kind: isViewKind(project.kind) ? viewKindOfSource(source) ?? project.kind : project.kind, updatedAt: Date.now() } : project,
+          // The kind is what the source exports; switching readout/panel (or writing a flow) moves the project with it.
+          project.id === active.id ? { ...project, source, kind: kindOfSource(source), updatedAt: Date.now() } : project,
         ),
       );
     },
@@ -194,7 +197,7 @@ export default function StudioPage({ projectId, go }: { projectId: string | null
     );
   };
 
-  /** A source from the open dialog or the OS; a .nhapp comes with a link and is written back to on every save. */
+  /** A source from the open dialog or the OS; an .nhs comes with a link and is written back to on every save. */
   const openSource = (file: { name: string; text: string; link?: string; projectId?: string }) => {
     const known = file.projectId ? projectsRef.current?.find((project) => project.id === file.projectId) : undefined;
     if (known) {
@@ -202,7 +205,7 @@ export default function StudioPage({ projectId, go }: { projectId: string | null
       if (known.source !== file.text) {
         setProjects((current) =>
           (current ?? []).map((project) =>
-            project.id === known.id ? { ...project, source: file.text, kind: isViewKind(project.kind) ? viewKindOfSource(file.text) ?? project.kind : project.kind, updatedAt: Date.now() } : project,
+            project.id === known.id ? { ...project, source: file.text, kind: kindOfSource(file.text), updatedAt: Date.now() } : project,
           ),
         );
       }
@@ -230,7 +233,7 @@ export default function StudioPage({ projectId, go }: { projectId: string | null
     }
   };
 
-  // .nhapp files the OS opened with Studio (double-click …): now, and as more arrive.
+  // .nhs files the OS opened with Studio (double-click …): now, and as more arrive.
   const projectsRef = useRef<SdkProject[] | null>(null);
   projectsRef.current = projects;
   const openSourceRef = useRef<(item: OpenedSourceItem) => void>(() => undefined);
@@ -376,9 +379,9 @@ export default function StudioPage({ projectId, go }: { projectId: string | null
             <span className="muted" role="status">
               {analysis.ok ? t('sdkStatusOk') : t('sdkStatusErrors', { count: errorCount })}
             </span>
-            <button type="button" className="button ghost tiny" onClick={() => void saveAs(active)} title={t('sdkSaveAsNhappHint')}>
+            <button type="button" className="button ghost tiny" onClick={() => void saveAs(active)} title={t('sdkSaveAsNhsHint')}>
               <FileDown size={13} aria-hidden="true" />
-              {t('sdkSaveAsNhapp')}
+              {t('sdkSaveAsNhs')}
             </button>
             <button type="button" className="button ghost tiny apps-target" onClick={() => setTab('emulator')} title={t('sdkTargetHint')}>
               <Cpu size={13} aria-hidden="true" />
@@ -389,7 +392,7 @@ export default function StudioPage({ projectId, go }: { projectId: string | null
             ref={editorRef}
             docKey={active.id}
             value={active.source}
-            language={active.kind === 'flow' ? 'ts' : 'json'}
+            language="nhs"
             diagnostics={current ? analysis.diagnostics : []}
             symbols={lastGoodReport.current}
             markedLines={tab === 'emulator' ? markedLines : tab === 'device' ? deviceMarkedLines : undefined}

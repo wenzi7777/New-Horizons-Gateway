@@ -322,7 +322,7 @@ function main(): void {
   };
 
   /**
-   * A .nhapp / .nha the OS asked us to open (double-click, Open With, a file
+   * An .nhs / .nha the OS asked us to open (double-click, Open With, a file
    * dropped on the Dock icon): queued for the apps area, which tells the
    * window; before start-up is done the window drains the queue when it loads.
    */
