@@ -6,7 +6,7 @@
 export const STRINGS = {
   en: {
     pageTitle: "Download New Horizons Studio",
-    brandSub: "Download",
+    brandSub: "Download Relays",
     skipLink: "Skip to downloads",
     language: "Language",
     themeLabel: "Appearance",
@@ -111,7 +111,7 @@ export const STRINGS = {
 
   ja: {
     pageTitle: "New Horizons Studio のダウンロード",
-    brandSub: "ダウンロード",
+    brandSub: "リレーのダウンロード",
     skipLink: "ダウンロードへスキップ",
     language: "言語",
     themeLabel: "外観",
@@ -216,7 +216,7 @@ export const STRINGS = {
 
   "zh-CN": {
     pageTitle: "下载 New Horizons Studio",
-    brandSub: "下载",
+    brandSub: "下载中继",
     skipLink: "跳到下载",
     language: "语言",
     themeLabel: "外观",
