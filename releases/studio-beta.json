@@ -1,27 +1,51 @@
 {
   "version": "v2.27.0",
   "notes_url": "https://raw.githubusercontent.com/wenzi7777/New-Horizons-Studio/studio-v2.27.0/releases/notes/studio-v2.27.0.md",
-  "released_at": "2026-12-17T14:24:07.423Z",
+  "released_at": "2026-12-17T14:54:03.796Z",
   "assets": {
     "darwin-arm64": {
       "url": "https://github.com/wenzi7777/New-Horizons-Studio/releases/download/studio-v2.27.0/NH-Studio-2.27.0-mac-arm64.dmg",
       "sha256": "3666ca73953144260d433c7887393fe137be7e44d3f3ee07e75635903acf1d51",
-      "size": 123813808
+      "size": 123813808,
+      "virustotal": {
+        "url": "https://www.virustotal.com/gui/file/3666ca73953144260d433c7887393fe137be7e44d3f3ee07e75635903acf1d51",
+        "malicious": 0,
+        "suspicious": 0,
+        "scanned_at": "2026-12-17T14:31:59.084Z"
+      }
     },
     "darwin-x64": {
       "url": "https://github.com/wenzi7777/New-Horizons-Studio/releases/download/studio-v2.27.0/NH-Studio-2.27.0-mac-x64.dmg",
       "sha256": "637e01fade11f9badfed42b2e1aec9c6556d995f6245c393331e930d663e1df0",
-      "size": 129541423
+      "size": 129541423,
+      "virustotal": {
+        "url": "https://www.virustotal.com/gui/file/637e01fade11f9badfed42b2e1aec9c6556d995f6245c393331e930d663e1df0",
+        "malicious": 0,
+        "suspicious": 0,
+        "scanned_at": "2026-12-17T14:34:50.130Z"
+      }
     },
     "win32-x64": {
       "url": "https://github.com/wenzi7777/New-Horizons-Studio/releases/download/studio-v2.27.0/NH-Studio-2.27.0-win-x64.exe",
       "sha256": "6daa4212505ec50f8e06bffecdc224e37d9c462c62bbc3f307755fa81c49a338",
-      "size": 123801984
+      "size": 123801984,
+      "virustotal": {
+        "url": "https://www.virustotal.com/gui/file/6daa4212505ec50f8e06bffecdc224e37d9c462c62bbc3f307755fa81c49a338",
+        "malicious": 0,
+        "suspicious": 0,
+        "scanned_at": "2026-12-17T14:38:11.501Z"
+      }
     },
     "linux-x64": {
       "url": "https://github.com/wenzi7777/New-Horizons-Studio/releases/download/studio-v2.27.0/NH-Studio-2.27.0-linux-x86_64.AppImage",
       "sha256": "571526a970e9c8015941cb35a52259eafb6045874b17373cd8181f325613114f",
-      "size": 128737863
+      "size": 128737863,
+      "virustotal": {
+        "url": "https://www.virustotal.com/gui/file/571526a970e9c8015941cb35a52259eafb6045874b17373cd8181f325613114f",
+        "malicious": 0,
+        "suspicious": 0,
+        "scanned_at": "2026-12-17T14:26:36.735Z"
+      }
     }
   }
 }
