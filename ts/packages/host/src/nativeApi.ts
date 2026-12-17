@@ -120,6 +120,14 @@ export interface HostSerial {
   serialWrite(id: string, base64: string): void;
   serialClose(id: string): void;
   addSerialListener(listener: (event: SerialEvent) => void): NativeSubscription;
+  /**
+   * Sets DTR and RTS of an open port (true = asserted). Flashing a blank
+   * board needs it to reset the chip into its ROM loader; a native without
+   * it can still flash a board the user put in download mode by hand.
+   */
+  serialSetSignals?(id: string, signals: { dtr: boolean; rts: boolean }): Promise<void>;
+  /** Changes an open port's baud rate (flashing over a USB-UART bridge). */
+  serialSetBaud?(id: string, baud: number): Promise<void>;
 }
 
 export interface NativeSubscription {

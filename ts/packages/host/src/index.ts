@@ -28,3 +28,5 @@ export * from './tools';
 export { WiredManager, wiredEnabledIn, wiredOptInMigration, WIRED_ENABLED_KEY, WIRED_OPT_IN_KEY, WIRED_FORWARD_KEY, WIRED_PAUSE_CHARGE_KEY } from './wired';
 export * from './wifiSetup';
 export * from './wiredStrings';
+export * from './flasher';
+export * from './flasherStrings';

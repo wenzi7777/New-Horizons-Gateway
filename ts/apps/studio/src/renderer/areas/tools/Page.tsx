@@ -5,7 +5,8 @@
 //   #/tools/timestamp                   timestamp converter
 //   #/tools/bench                       relay performance test
 //   #/tools/pressure                    lab pressure chamber
-import { Activity, ArrowLeft, ChartLine, FolderTree, Gauge, SquareTerminal, Timer } from 'lucide-react';
+//   #/tools/flash                       install NHOS on a blank board (USB)
+import { Activity, ArrowLeft, ChartLine, Cpu, FolderTree, Gauge, SquareTerminal, Timer } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { Card, Notice } from '../../components/ui';
@@ -14,6 +15,7 @@ import { useAreaT } from '../i18n';
 import { RecordingAnalysisTool } from './analysis/RecordingAnalysisTool';
 import { TimestampConverter } from './analysis/TimestampConverter';
 import { DeviceFilesTool } from './DeviceFilesTool';
+import { FlasherTool } from './FlasherTool';
 import { PressureControlTool } from './PressureControlTool';
 import { RelayBenchTool } from './RelayBenchTool';
 import { TerminalTool } from './TerminalTool';
@@ -29,6 +31,7 @@ const TOOLS: { id: string; title: ToolsStringsKey; copy: ToolsStringsKey; icon: 
   { id: 'timestamp', title: 'toolTimestamp', copy: 'toolTimestampCopy', icon: <Timer size={16} aria-hidden="true" /> },
   { id: 'bench', title: 'toolBench', copy: 'toolBenchCopy', icon: <Activity size={16} aria-hidden="true" /> },
   { id: 'pressure', title: 'toolPressure', copy: 'toolPressureCopy', icon: <Gauge size={16} aria-hidden="true" /> },
+  { id: 'flash', title: 'toolFlash', copy: 'toolFlashCopy', icon: <Cpu size={16} aria-hidden="true" /> },
 ];
 
 export default function ToolsPage({ route, navigate }: ToolsPageProps) {
@@ -105,6 +108,13 @@ export default function ToolsPage({ route, navigate }: ToolsPageProps) {
         <div className="stack">
           {back}
           <PressureControlTool />
+        </div>
+      );
+    case 'flash':
+      return (
+        <div className="stack">
+          {back}
+          <FlasherTool />
         </div>
       );
     default:

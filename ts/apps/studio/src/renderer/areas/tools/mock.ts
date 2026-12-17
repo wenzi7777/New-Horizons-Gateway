@@ -2,7 +2,7 @@
 // methods as main/areas/tools.ts, with canned behaviour (a synthetic
 // recording, an in-memory history, a simulated pressure chamber).
 import type { AreaMock } from '../mockTypes';
-import type { PressureSettingsInput, ToolsFileSource, ToolsSaveRequest } from '../../../shared/areas/tools';
+import type { FlasherView, FlashRequest, PressureSettingsInput, ToolsFileSource, ToolsSaveRequest } from '../../../shared/areas/tools';
 
 const MAX_KPA = 28;
 
@@ -19,7 +19,59 @@ function syntheticCsv(): Uint8Array {
   return new TextEncoder().encode(`${lines.join('\n')}\n`);
 }
 
-export const toolsMock: AreaMock = () => {
+/** The flasher's browser preview: one fake board, a scripted install. */
+function flasherMock(emit: (event: string, payload?: unknown) => void) {
+  let view: FlasherView = {
+    supported: true,
+    canReset: true,
+    ports: [{ id: '/dev/cu.usbmodem1101', name: '/dev/cu.usbmodem1101', usb: 'usb_jtag' }],
+    phase: 'idle',
+    busy: false,
+    board: '',
+    portId: '',
+    channel: 'stable',
+    version: '',
+    fraction: 0,
+    mac: '',
+    error: '',
+    errorDetail: '',
+    cached: {},
+    log: [],
+  };
+  let cancelled = false;
+  const set = (patch: Partial<FlasherView>) => {
+    view = { ...view, ...patch };
+    emit('flasher', view);
+  };
+  const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+  return {
+    flasherWatch: () => view,
+    flasherUnwatch: () => undefined,
+    flasherStart: async (request: FlashRequest) => {
+      cancelled = false;
+      set({ board: request.board, portId: request.portId, channel: request.channel ?? 'stable', version: 'v2.12.0', busy: true, phase: 'downloading', fraction: 0, error: '', mac: '', log: ['downloading v2.12.0'] });
+      for (const phase of ['downloading', 'connecting', 'preparing', 'writing', 'verifying', 'resetting'] as const) {
+        for (let i = 0; i <= 10; i++) {
+          if (cancelled) {
+            set({ busy: false, phase: 'cancelled' });
+            return view;
+          }
+          set({ phase, fraction: phase === 'downloading' || phase === 'writing' ? i / 10 : 1, mac: phase === 'connecting' ? '' : '3c:dc:75:45:cc:d0' });
+          await wait(phase === 'writing' ? 250 : 60);
+        }
+      }
+      set({ busy: false, phase: 'done', cached: { [`${request.board}:${request.channel ?? 'stable'}`]: 'v2.12.0' }, log: [...view.log, 'installed v2.12.0'] });
+      return view;
+    },
+    flasherCancel: () => {
+      cancelled = true;
+    },
+    flasherReset: () => set({ phase: 'idle', fraction: 0, error: '' }),
+  };
+}
+
+export const toolsMock: AreaMock = (emit) => {
+  const flasher = flasherMock(emit);
   const history = new Map<string, string[]>();
   let csv: Uint8Array | null = null;
   const data = () => (csv ??= syntheticCsv());
@@ -79,5 +131,6 @@ export const toolsMock: AreaMock = () => {
       target = 0;
       return { ok: true, data: { accepted: true } };
     },
+    ...flasher,
   };
 };

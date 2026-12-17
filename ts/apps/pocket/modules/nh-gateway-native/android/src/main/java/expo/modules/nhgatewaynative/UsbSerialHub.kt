@@ -193,6 +193,20 @@ object UsbSerialHub {
     current.port.write(data, WRITE_TIMEOUT_MS)
   }
 
+  /** DTR/RTS (flashing a blank board resets the chip into its ROM loader with them). */
+  fun setSignals(id: String, dtr: Boolean, rts: Boolean) {
+    val current = open ?: throw IllegalStateException("serial_not_open")
+    if (current.id != id) throw IllegalStateException("serial_not_open")
+    current.port.setDTR(dtr)
+    current.port.setRTS(rts)
+  }
+
+  fun setBaud(id: String, baud: Int) {
+    val current = open ?: throw IllegalStateException("serial_not_open")
+    if (current.id != id) throw IllegalStateException("serial_not_open")
+    current.port.setParameters(baud, 8, UsbSerialPort.STOPBITS_1, UsbSerialPort.PARITY_NONE)
+  }
+
   fun close(id: String) {
     val current = open ?: return
     if (current.id == id) closeInternal(current, null)

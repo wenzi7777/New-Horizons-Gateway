@@ -13,6 +13,7 @@
 import { isAbsolute, join } from 'node:path';
 import { readdirSync } from 'node:fs';
 import { rename, copyFile, rm } from 'node:fs/promises';
+import { deflateSync } from 'node:zlib';
 
 import type { HostPlatform, Logger, WsConnector } from '@nhgw/core';
 import { AppHost, NativeJsonStore, recordingDirectory, type HostSettings, type LiveFrame, type StreamAppEvent } from '@nhgw/host';
@@ -104,6 +105,9 @@ export class StudioController {
         groups: 'config/device_groups.json',
       },
       logger: this.options.logger,
+      // Firmware images for "Install NHOS" live with the app's own files, not in the data folder.
+      flasherFiles: this.documents,
+      flasherDeflate: (data) => new Uint8Array(deflateSync(data)),
       ...(this.options.connector ? { connector: this.options.connector } : {}),
       ...(this.options.tickIntervalMs ? { tickIntervalMs: this.options.tickIntervalMs } : {}),
     });

@@ -75,6 +75,9 @@ declare class NhGatewayNativeModule extends NativeModule<NhGatewayNativeEvents> 
   serialOpen?(id: string, baud: number): Promise<boolean>;
   serialWrite?(id: string, base64: string): void;
   serialClose?(id: string): void;
+  /** DTR/RTS of the open board (flashing). Absent in builds before it. */
+  serialSetSignals?(id: string, dtr: boolean, rts: boolean): Promise<void>;
+  serialSetBaud?(id: string, baud: number): Promise<void>;
 }
 
 export type NhGatewayNativeApi = NhGatewayNativeModule;

@@ -16,6 +16,7 @@ import {
   GatewayConfigStore,
   GatewayRuntime,
   type HostPlatform,
+  type Http,
   type Logger,
   normalizeConfig,
   normalizeListUid,
@@ -46,7 +47,8 @@ import type {
   RecordingChunk,
   RecordingTimeline,
 } from './contract';
-import { HostClock, NativeUdpSocket, NoUpdateControl, RelayUpstream, RnWsConnector, noAutoApplier } from './adapters';
+import { FetchHttp, HostClock, NativeUdpSocket, NoUpdateControl, RelayUpstream, RnWsConnector, noAutoApplier } from './adapters';
+import { FlasherController } from './flasher';
 import { quickCommandPayload } from './commands';
 import { NativeJsonStore, NativeRecordingSink, NHRAW_SUFFIX, PATHS } from './files';
 import type { DatagramEvent, HostFiles, HostNative, NativeSubscription, NetworkInterfaceInfo } from './nativeApi';
@@ -165,6 +167,12 @@ export interface AppHostOptions {
   adoptAddressWaitMs?: number;
   /** Version reported upstream (hello / gateway_status). */
   version?: string;
+  /** HTTP for the flasher's downloads (default: fetch). */
+  http?: Http;
+  /** A real zlib deflate for flashing (Studio: Node's zlib); default uncompressed stored blocks. */
+  flasherDeflate?: (data: Uint8Array) => Uint8Array | Promise<Uint8Array>;
+  /** Where the flasher keeps downloaded images (default: the native's files). */
+  flasherFiles?: HostFiles;
 }
 
 /** Console logger that keeps the last 200 lines (for a future diagnostics screen). */
@@ -260,6 +268,8 @@ export class AppHost implements HostStore {
   private syncStates: ReadonlyMap<string, RecordingSummary['syncState']> = new Map();
   private syncedList: { source: RecordingSummary[]; states: ReadonlyMap<string, RecordingSummary['syncState']>; out: RecordingSummary[] } | null = null;
 
+  private readonly flasher_: FlasherController;
+
   constructor(private readonly deps: AppHostOptions) {
     this.native = deps.native;
     this.clientType = deps.clientType ?? 'pocket';
@@ -275,6 +285,21 @@ export class AppHost implements HostStore {
     this.sink = new NativeRecordingSink(this.native);
     this.captures = new RawCaptures(this.native, this.logger);
     this.catalog = new RecordingCatalog(this.native);
+    this.flasher_ = new FlasherController({
+      native: this.native,
+      http: deps.http ?? new FetchHttp(),
+      logger: this.logger,
+      changed: () => this.changed(),
+      suspendWired: () => this.run_?.wired.suspend(),
+      resumeWired: () => this.run_?.wired.resume(),
+      ...(deps.flasherDeflate ? { deflate: deps.flasherDeflate } : {}),
+      ...(deps.flasherFiles ? { files: deps.flasherFiles } : {}),
+    });
+  }
+
+  /** "Install NHOS" on a blank board over USB (flasher.ts). */
+  get flasher(): FlasherController {
+    return this.flasher_;
   }
 
   // -- store ------------------------------------------------------------------

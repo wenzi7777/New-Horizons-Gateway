@@ -1,4 +1,5 @@
 import { Stack, type ErrorBoundaryProps } from 'expo-router';
+import { flasherText } from '@nhgw/host';
 import { nativeChromeColor } from '@nhgw/ui-tokens';
 
 import { useEffect, useState } from 'react';
@@ -16,7 +17,7 @@ export const unstable_settings = {
 
 function RootStack() {
   const theme = useTheme();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   return (
     <Stack
       screenOptions={{
@@ -36,6 +37,7 @@ function RootStack() {
       <Stack.Screen name="magcal/[uid]" options={{ title: t('magCalTitle') }} />
       <Stack.Screen name="recording/[...id]" options={{ title: t('recordingTitle') }} />
       <Stack.Screen name="analysis/[...id]" options={{ title: t('analysisTitle') }} />
+      <Stack.Screen name="flash" options={{ title: flasherText(locale, 'title') }} />
     </Stack>
   );
 }

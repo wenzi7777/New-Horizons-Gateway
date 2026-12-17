@@ -152,6 +152,16 @@ export class NodeNative extends NodeFiles implements HostNative {
     this.serial?.serialClose(id);
   }
 
+  serialSetSignals(id: string, signals: { dtr: boolean; rts: boolean }): Promise<void> {
+    if (!this.serial) return Promise.reject(new Error('serial_unavailable'));
+    return this.serial.serialSetSignals(id, signals);
+  }
+
+  serialSetBaud(id: string, baud: number): Promise<void> {
+    if (!this.serial) return Promise.reject(new Error('serial_unavailable'));
+    return this.serial.serialSetBaud(id, baud);
+  }
+
   addSerialListener(listener: (event: SerialEvent) => void): NativeSubscription {
     return this.serial ? this.serial.addSerialListener(listener) : { remove: () => undefined };
   }

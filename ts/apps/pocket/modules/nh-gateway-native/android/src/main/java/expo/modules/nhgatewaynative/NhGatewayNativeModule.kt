@@ -215,6 +215,12 @@ class NhGatewayNativeModule : Module(), UdpHub.Listener, UsbSerialHub.Listener {
       UsbSerialHub.write(id, Base64.decode(base64, Base64.NO_WRAP))
     }
     Function("serialClose") { id: String -> UsbSerialHub.close(id) }
+    AsyncFunction("serialSetSignals") { id: String, dtr: Boolean, rts: Boolean ->
+      UsbSerialHub.setSignals(id, dtr, rts)
+    }
+    AsyncFunction("serialSetBaud") { id: String, baud: Int ->
+      UsbSerialHub.setBaud(id, baud)
+    }
 
     Function("requestIgnoreBatteryOptimizations") {
       @SuppressLint("BatteryLife")

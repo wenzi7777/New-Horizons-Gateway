@@ -24,6 +24,11 @@ export function toolsApi(api: StudioApi): ToolsAreaApi {
     pressureReadings: call('pressureReadings'),
     pressureSetTarget: call('pressureSetTarget'),
     pressureStop: call('pressureStop'),
+    flasherWatch: call('flasherWatch'),
+    flasherUnwatch: call('flasherUnwatch'),
+    flasherStart: call('flasherStart'),
+    flasherCancel: call('flasherCancel'),
+    flasherReset: call('flasherReset'),
   };
 }
 

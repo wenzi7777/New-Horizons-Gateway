@@ -104,6 +104,8 @@ export class WiredManager {
    * the port list no longer has it, or for CLOSED_HOLD_MS if it stays listed.
    */
   private readonly closedHold = new Map<string, number>();
+  /** The flasher owns the serial ports: nothing is opened until resume(). */
+  private suspended = false;
   private nextToken = 1;
   private attachCount = 0;
   private lastStreamAt: number | null = null;
@@ -224,6 +226,21 @@ export class WiredManager {
     this.options.changed();
   }
 
+  /** Hands every port to the flasher: closes the link and opens nothing until resume(). */
+  suspend(): void {
+    this.suspended = true;
+    if (this.active) this.detach(true);
+    this.options.changed();
+  }
+
+  /** Back from the flasher: a freshly flashed board on the cable is picked up as usual. */
+  resume(): void {
+    if (!this.suspended) return;
+    this.suspended = false;
+    this.attachNext();
+    this.options.changed();
+  }
+
   /** Opens a dismissed (or failed) port again. */
   reconnect(): void {
     this.dismissed.clear();
@@ -288,7 +305,7 @@ export class WiredManager {
   }
 
   private attachNext(): void {
-    if (this.active || !this.supported || !this.enabled()) return;
+    if (this.active || this.suspended || !this.supported || !this.enabled()) return;
     const port = this.ports.find((p) => !this.dismissed.has(p.id) && !this.closedHold.has(p.id));
     if (port) this.attach(port);
   }

@@ -28,6 +28,9 @@ export const UAIZU_LOGO = {
 //   NH Pocket: a close-up of a large planet in the lower-right corner, cut by
 //              the icon's edge; only its upper-left crescent is lit. Charon
 //              beyond it.
+//   Beta builds (a vX.Y.Z-beta.N version): the same icon with an amber strip
+//              across the bottom reading BETA (just the strip at 32 px and
+//              below). The letters are paths, so no renderer needs a font.
 // ---------------------------------------------------------------------------
 
 export type BrandApp = 'studio' | 'pocket';
@@ -38,8 +41,10 @@ export interface BrandShape {
   stroke?: string;
   strokeWidth?: number;
   opacity?: number;
+  /** 'evenodd' for shapes with holes (the BETA letters). */
+  fillRule?: 'evenodd';
   /** 'body' shapes are the rising planet the About pages animate. */
-  layer: 'sky' | 'body' | 'scene';
+  layer: 'sky' | 'body' | 'scene' | 'badge';
 }
 
 export interface BrandIconOptions {
@@ -49,11 +54,14 @@ export interface BrandIconOptions {
   parts?: 'all' | 'background' | 'foreground';
   /** Monochrome (Android themed icons): the foreground's silhouette in this colour. */
   mono?: string | null;
+  /** Beta builds: the BETA strip across the bottom. */
+  beta?: boolean;
 }
 
 export const BRAND_COLORS = {
   studio: { sky: '#0b111c', planet: '#5fd4a3', shade: '#3a9e78', ground: '#103a30', band: '#1f6b54', line: '#f2fbf6', halo: '#5fd4a3', moon: '#2f7a62' },
   pocket: { sky: '#1f6b54', planet: '#f2fbf6', shade: '#bfe2d2', ground: '#081a16', halo: '#f2fbf6', moon: '#78c4a3', moonShade: '#4f9f80' },
+  beta: { strip: '#ffb547', text: '#1a1208' },
 } as const;
 
 /**
@@ -170,8 +178,56 @@ function monoShapes(app: BrandApp, small: boolean, colour: string): BrandShape[]
   ];
 }
 
+// The BETA strip. It runs past the icon's sides and bottom (the frame clips it)
+// so the Android adaptive foreground, which is not clipped, still reaches the
+// launcher mask's edge. Letters: a block face, cap height 9, on a 0..6 grid.
+const BETA_TOP = 79;
+const BETA_STRIP = `M-30,${BETA_TOP} H130 V130 H-30 Z`;
+const BETA_GLYPHS: Pt[][][] = [
+  // B: outline and two counters
+  [
+    [[0, 0], [4.6, 0], [6, 1.4], [6, 3.4], [5.2, 4.5], [6, 5.6], [6, 7.6], [4.6, 9], [0, 9]],
+    [[1.9, 1.7], [4.1, 1.7], [4.1, 3.7], [1.9, 3.7]],
+    [[1.9, 5.3], [4.1, 5.3], [4.1, 7.3], [1.9, 7.3]],
+  ],
+  // E
+  [[[0, 0], [6, 0], [6, 1.7], [1.9, 1.7], [1.9, 3.65], [5.4, 3.65], [5.4, 5.35], [1.9, 5.35], [1.9, 7.3], [6, 7.3], [6, 9], [0, 9]]],
+  // T
+  [[[0, 0], [6, 0], [6, 1.7], [3.95, 1.7], [3.95, 9], [2.05, 9], [2.05, 1.7], [0, 1.7]]],
+  // A: outline and counter
+  [
+    [[2.1, 0], [4.3, 0], [6.6, 9], [4.7, 9], [4.25, 7.1], [2.15, 7.1], [1.7, 9], [-0.2, 9]],
+    [[2.55, 5.4], [3.85, 5.4], [3.2, 2.6]],
+  ],
+];
+const BETA_ADVANCE = 7.9; // glyph width 6 + letter spacing
+function betaLetters(): string {
+  const width = BETA_ADVANCE * (BETA_GLYPHS.length - 1) + 6;
+  const x0 = 50 - width / 2, y0 = BETA_TOP + (100 - BETA_TOP) / 2 - 4.5;
+  return BETA_GLYPHS.flatMap((glyph, i) =>
+    glyph.map((ring) => `${poly(ring.map(([x, y]) => [x0 + i * BETA_ADVANCE + x, y0 + y] as Pt))} Z`),
+  ).join(' ');
+}
+
+function betaShapes(small: boolean, mono: string | null): BrandShape[] {
+  if (mono) {
+    // One silhouette: the strip with the letters cut out.
+    return [{ d: small ? BETA_STRIP : `${BETA_STRIP} ${betaLetters()}`, fill: mono, fillRule: 'evenodd', layer: 'badge' }];
+  }
+  const c = BRAND_COLORS.beta;
+  const out: BrandShape[] = [{ d: BETA_STRIP, fill: c.strip, layer: 'badge' }];
+  if (!small) out.push({ d: betaLetters(), fill: c.text, fillRule: 'evenodd', layer: 'badge' });
+  return out;
+}
+
 /** The icon's shapes, painted in order. */
-export function brandIconShapes(app: BrandApp, { small = false, parts = 'all', mono = null }: BrandIconOptions = {}): BrandShape[] {
+export function brandIconShapes(app: BrandApp, opts: BrandIconOptions = {}): BrandShape[] {
+  const shapes = baseShapes(app, opts);
+  if (!opts.beta || opts.parts === 'background') return shapes;
+  return [...shapes, ...betaShapes(opts.small ?? false, opts.mono ?? null)];
+}
+
+function baseShapes(app: BrandApp, { small = false, parts = 'all', mono = null }: BrandIconOptions): BrandShape[] {
   if (mono) return monoShapes(app, small, mono);
   const shapes = app === 'studio' ? studioShapes(small) : pocketShapes(small);
   if (parts === 'background') return shapes.filter((s) => s.layer === 'sky');

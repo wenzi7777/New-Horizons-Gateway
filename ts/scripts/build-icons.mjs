@@ -11,6 +11,9 @@
 //   brand/macos/      nh-studio.icns (Big Sur grid: 824 px body on 1024)
 //   brand/windows/    nh-studio.ico (16-256, PNG-compressed entries), the
 //                     installer wizard sidebar/header BMPs
+//   brand/beta/       the same set with the BETA strip, for vX.Y.Z-beta.N
+//                     builds (Studio's electron-builder.config.cjs and
+//                     Pocket's app.config.js pick it from the version)
 //
 // Run from ts/: node scripts/build-icons.mjs   (needs macOS iconutil for .icns,
 // and Node 22.18+ to import brand.ts directly). It also writes the copies the
@@ -29,18 +32,18 @@ import { brandIconShapes } from '../packages/ui-tokens/src/brand.ts';
 const here = dirname(fileURLToPath(import.meta.url));
 const OUT = resolve(here, '../../brand');
 
-function scene(name, { small = false, parts = 'all', mono = null } = {}) {
-  return brandIconShapes(name, { small, parts, mono })
+function scene(name, { small = false, parts = 'all', mono = null, beta = false } = {}) {
+  return brandIconShapes(name, { small, parts, mono, beta })
     .map((s) =>
       s.stroke
         ? `<path d="${s.d}" fill="none" stroke="${s.stroke}" stroke-width="${s.strokeWidth}" stroke-linecap="round" stroke-linejoin="round"${s.opacity !== undefined ? ` opacity="${s.opacity}"` : ''}/>`
-        : `<path d="${s.d}" fill="${s.fill}"${s.opacity !== undefined ? ` opacity="${s.opacity}"` : ''}/>`,
+        : `<path d="${s.d}" fill="${s.fill}"${s.fillRule ? ` fill-rule="${s.fillRule}"` : ''}${s.opacity !== undefined ? ` opacity="${s.opacity}"` : ''}/>`,
     )
     .join('\n    ');
 }
 
 /** A whole SVG document. `frame`: 'square' full-bleed, 'rounded' (rx 22%), or a custom inset. */
-function svg(paletteName, { canvas = 100, inset = 0, radius = null, small = false, parts = 'all', mono = null, title } = {}) {
+function svg(paletteName, { canvas = 100, inset = 0, radius = null, small = false, parts = 'all', mono = null, beta = false, title } = {}) {
   const body = canvas - inset * 2;
   const scale = body / 100;
   const clip =
@@ -49,11 +52,11 @@ function svg(paletteName, { canvas = 100, inset = 0, radius = null, small = fals
       : `<rect x="${inset}" y="${inset}" width="${body}" height="${body}" rx="${radius}"/>`;
   const clipFrame = parts === 'all' || radius !== null;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${canvas} ${canvas}" width="${canvas}" height="${canvas}">
-  <title>${title ?? (paletteName === 'studio' ? 'NH Studio' : 'NH Pocket')}</title>
+  <title>${title ?? (paletteName === 'studio' ? 'NH Studio' : 'NH Pocket')}${beta ? ' Beta' : ''}</title>
   <defs><clipPath id="frame">${clip}</clipPath></defs>
   <g${clipFrame ? ' clip-path="url(#frame)"' : ''}>
     <g transform="translate(${inset} ${inset}) scale(${scale})">
-    ${scene(paletteName, { small, parts, mono })}
+    ${scene(paletteName, { small, parts, mono, beta })}
     </g>
   </g>
 </svg>
@@ -95,17 +98,6 @@ function ico(images) {
 
 const smallAt = (size) => size <= 32;
 
-for (const name of ['studio', 'pocket']) {
-  const id = `nh-${name}`;
-  // Masters.
-  write(`svg/${id}.svg`, svg(name));
-  write(`svg/${id}-rounded.svg`, svg(name, { radius: 22 }));
-  write(`svg/${id}-small.svg`, svg(name, { radius: 22, small: true }));
-  write(`png/${id}-1024.png`, png(svg(name), 1024));
-  for (const size of [512, 256, 128, 64]) write(`png/${id}-rounded-${size}.png`, png(svg(name, { radius: 22 }), size));
-  for (const size of [32, 16]) write(`png/${id}-rounded-${size}.png`, png(svg(name, { radius: 22, small: true }), size));
-}
-
 // Web: the download page favicon and touch icon (Studio is the product mark).
 write('svg/favicon.svg', svg('studio', { radius: 22, small: true }));
 write('png/apple-touch-icon.png', png(svg('studio'), 180));
@@ -113,42 +105,59 @@ write('png/apple-touch-icon.png', png(svg('studio'), 180));
 // NH Pocket on Android: adaptive layers are 108 dp; the inner 72 dp is what
 // every launcher mask shows, so the 100-unit scene goes into the centre 72.
 const adaptive = { canvas: 108, inset: 18 };
-write('android/pocket-icon.png', png(svg('pocket'), 1024));
-write('android/pocket-adaptive-background.png', png(svg('pocket', { ...adaptive, parts: 'background' }), 1024));
-write('android/pocket-adaptive-foreground.png', png(svg('pocket', { ...adaptive, parts: 'foreground' }), 1024));
-write('android/pocket-adaptive-monochrome.png', png(svg('pocket', { ...adaptive, parts: 'foreground', mono: '#ffffff' }), 1024));
+let icnsWritten = 0;
 
-// NH Studio on macOS: Big Sur grid, 824 px body (rx 185) centred on 1024.
-const iconset = mkdtempSync(join(tmpdir(), 'nh-studio-'));
-const iconsetDir = join(iconset, 'nh-studio.iconset');
-mkdirSync(iconsetDir);
-const mac = (size) => {
-  const small = size <= 32;
-  return png(svg('studio', { canvas: 1024, inset: 100, radius: 185, small }), size);
-};
-for (const [base, scales] of [[16, [1, 2]], [32, [1, 2]], [128, [1, 2]], [256, [1, 2]], [512, [1, 2]]]) {
-  for (const s of scales) {
-    writeFileSync(join(iconsetDir, `icon_${base}x${base}${s === 2 ? '@2x' : ''}.png`), mac(base * s));
+// Everything a release installs, twice: the plain set, and under beta/ the
+// same set with the BETA strip.
+for (const beta of [false, true]) {
+  const B = beta ? 'beta/' : '';
+  for (const name of ['studio', 'pocket']) {
+    const id = `nh-${name}`;
+    // Masters.
+    write(B + `svg/${id}.svg`, svg(name, { beta }));
+    write(B + `svg/${id}-rounded.svg`, svg(name, { beta, radius: 22 }));
+    write(B + `svg/${id}-small.svg`, svg(name, { beta, radius: 22, small: true }));
+    write(B + `png/${id}-1024.png`, png(svg(name, { beta }), 1024));
+    for (const size of [512, 256, 128, 64]) write(B + `png/${id}-rounded-${size}.png`, png(svg(name, { beta, radius: 22 }), size));
+    for (const size of [32, 16]) write(B + `png/${id}-rounded-${size}.png`, png(svg(name, { beta, radius: 22, small: true }), size));
   }
-}
-write('macos/nh-studio-1024.png', mac(1024));
-let icnsWritten = false;
-try {
-  mkdirSync(join(OUT, 'macos'), { recursive: true });
-  execFileSync('iconutil', ['-c', 'icns', iconsetDir, '-o', join(OUT, 'macos/nh-studio.icns')]);
-  icnsWritten = true;
-} catch (error) {
-  console.warn(`iconutil unavailable (${error.message}); skipped nh-studio.icns`);
-} finally {
-  rmSync(iconset, { recursive: true, force: true });
-}
 
-// NH Studio on Windows: rounded square, full canvas.
-const winSizes = [16, 24, 32, 48, 64, 128, 256];
-write(
-  'windows/nh-studio.ico',
-  ico(winSizes.map((size) => ({ size, data: png(svg('studio', { radius: 22, small: smallAt(size) }), size) }))),
-);
+  write(B + 'android/pocket-icon.png', png(svg('pocket', { beta }), 1024));
+  write(B + 'android/pocket-adaptive-background.png', png(svg('pocket', { beta, ...adaptive, parts: 'background' }), 1024));
+  write(B + 'android/pocket-adaptive-foreground.png', png(svg('pocket', { beta, ...adaptive, parts: 'foreground' }), 1024));
+  write(B + 'android/pocket-adaptive-monochrome.png', png(svg('pocket', { beta, ...adaptive, parts: 'foreground', mono: '#ffffff' }), 1024));
+
+  // NH Studio on macOS: Big Sur grid, 824 px body (rx 185) centred on 1024.
+  const iconset = mkdtempSync(join(tmpdir(), 'nh-studio-'));
+  const iconsetDir = join(iconset, 'nh-studio.iconset');
+  mkdirSync(iconsetDir);
+  const mac = (size) => {
+    const small = size <= 32;
+    return png(svg('studio', { beta, canvas: 1024, inset: 100, radius: 185, small }), size);
+  };
+  for (const [base, scales] of [[16, [1, 2]], [32, [1, 2]], [128, [1, 2]], [256, [1, 2]], [512, [1, 2]]]) {
+    for (const s of scales) {
+      writeFileSync(join(iconsetDir, `icon_${base}x${base}${s === 2 ? '@2x' : ''}.png`), mac(base * s));
+    }
+  }
+  write(B + 'macos/nh-studio-1024.png', mac(1024));
+  try {
+    mkdirSync(join(OUT, B, 'macos'), { recursive: true });
+    execFileSync('iconutil', ['-c', 'icns', iconsetDir, '-o', join(OUT, B, 'macos/nh-studio.icns')]);
+    icnsWritten += 1;
+  } catch (error) {
+    console.warn(`iconutil unavailable (${error.message}); skipped ${B}nh-studio.icns`);
+  } finally {
+    rmSync(iconset, { recursive: true, force: true });
+  }
+
+  // NH Studio on Windows: rounded square, full canvas.
+  const winSizes = [16, 24, 32, 48, 64, 128, 256];
+  write(
+    B + 'windows/nh-studio.ico',
+    ico(winSizes.map((size) => ({ size, data: png(svg('studio', { beta, radius: 22, small: smallAt(size) }), size) }))),
+  );
+}
 
 /** 24-bit BMP (what the NSIS wizard pages take) of an opaque SVG. */
 function bmp(svgText) {
@@ -180,7 +189,8 @@ function bmp(svgText) {
 
 // NH Studio's Windows installer wizard (electron-builder nsis): the welcome /
 // finish sidebar (164x314: the Studio scene at the bottom, its sky above) and
-// the page header (150x57: the rounded icon on the right, on white).
+// the page header (150x57: the rounded icon on the right, on white; beta/
+// has its own header, the sidebar is shared).
 const studioSky = brandIconShapes('studio', { parts: 'background' })[0].fill;
 write(
   'windows/installer-sidebar.bmp',
@@ -192,16 +202,18 @@ write(
   </g></g>
 </svg>`),
 );
-write(
-  'windows/installer-header.bmp',
-  bmp(`<svg xmlns="http://www.w3.org/2000/svg" width="150" height="57" viewBox="0 0 150 57">
+for (const beta of [false, true]) {
+  write(
+    `${beta ? 'beta/' : ''}windows/installer-header.bmp`,
+    bmp(`<svg xmlns="http://www.w3.org/2000/svg" width="150" height="57" viewBox="0 0 150 57">
   <rect width="150" height="57" fill="#ffffff"/>
   <defs><clipPath id="c"><rect x="99" y="6.5" width="44" height="44" rx="9.68"/></clipPath></defs>
   <g clip-path="url(#c)"><g transform="translate(99 6.5) scale(0.44)">
-    ${scene('studio')}
+    ${scene('studio', { beta })}
   </g></g>
 </svg>`),
-);
+  );
+}
 
 // The copies the apps bundle themselves (written here so they cannot go
 // stale): Studio's sidebar/splash mark and tray icon, Pocket's launcher icons.
@@ -219,5 +231,10 @@ appCopy('pocket/assets/android-icon-foreground.png', png(svg('pocket', { ...adap
 appCopy('pocket/assets/android-icon-monochrome.png', png(svg('pocket', { ...adaptive, parts: 'foreground', mono: '#ffffff' }), 1024));
 appCopy('pocket/assets/splash-icon.png', png(svg('pocket', { radius: 22 }), 1024));
 appCopy('pocket/assets/favicon.png', png(svg('pocket', { radius: 22, small: true }), 48));
+// Beta APKs (app.config.js swaps these in for a -beta.N version); the
+// adaptive background is the plain one.
+appCopy('pocket/assets/beta/icon.png', png(svg('pocket', { beta: true }), 1024));
+appCopy('pocket/assets/beta/android-icon-foreground.png', png(svg('pocket', { ...adaptive, parts: 'foreground', beta: true }), 1024));
+appCopy('pocket/assets/beta/android-icon-monochrome.png', png(svg('pocket', { ...adaptive, parts: 'foreground', mono: '#ffffff', beta: true }), 1024));
 
 console.log(`icons written to ${OUT}${icnsWritten ? '' : ' (no .icns)'} and the apps' bundled copies`);

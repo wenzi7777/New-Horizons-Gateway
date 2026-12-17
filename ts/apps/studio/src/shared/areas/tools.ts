@@ -3,6 +3,8 @@
 // pressure chamber. main/areas/tools.ts implements it; renderer/areas/tools
 // calls it through renderer/areas/tools/api.ts.
 
+import type { FlasherView, FlashRequest } from '@nhgw/host';
+
 /** One Terminal help card (the Desktop's /api/terminal/help item). */
 export interface TerminalHelpItem {
   command: string;
@@ -123,10 +125,21 @@ export interface ToolsAreaApi {
   pressureReadings(): Promise<PressureResult<PressureReadings>>;
   pressureSetTarget(kpa: number): Promise<PressureResult>;
   pressureStop(): Promise<PressureResult>;
+
+  /** Install NHOS on a blank board over USB: the state, pushed as the `flasher` event while watched. */
+  flasherWatch(): Promise<FlasherView>;
+  flasherUnwatch(): Promise<void>;
+  /** Resolves when the run ended (the outcome is in the view). */
+  flasherStart(request: FlashRequest): Promise<FlasherView>;
+  flasherCancel(): Promise<void>;
+  flasherReset(): Promise<void>;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type
-export interface ToolsAreaEvents {}
+export type { FlasherView, FlashRequest };
+
+export interface ToolsAreaEvents {
+  flasher: FlasherView;
+}
 
 export const TOOLS_CHUNK_BYTES = 1 << 20;
 export const TOOLS_MAX_CHUNK_BYTES = 8 << 20;

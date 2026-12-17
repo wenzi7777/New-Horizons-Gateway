@@ -57,6 +57,13 @@ function withSerial(module: NonNullable<typeof NhGatewayNative>): HostNative {
   return new Proxy(native, {
     get(target, prop, receiver) {
       if (prop === 'addSerialListener') return addSerialListener;
+      // The module takes the lines as two arguments; the host passes one object.
+      if (prop === 'serialSetSignals') {
+        const set = module.serialSetSignals;
+        return typeof set === 'function'
+          ? (id: string, signals: { dtr: boolean; rts: boolean }) => set.call(module, id, signals.dtr, signals.rts)
+          : undefined;
+      }
       const value: unknown = Reflect.get(target, prop, receiver);
       return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(target) : value;
     },

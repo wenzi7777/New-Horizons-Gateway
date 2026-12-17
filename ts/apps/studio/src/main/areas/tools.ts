@@ -35,6 +35,7 @@ import {
   type ToolsFileSource,
   type ToolsRecordingFiles,
   type ToolsSaveRequest,
+  type FlashRequest,
 } from '../../shared/areas/tools';
 import type { AreaContext, AreaHandlers, AreaModule } from './registry';
 
@@ -178,9 +179,11 @@ export async function siblingFilesOf(path: string): Promise<{ events: string | n
 }
 
 export function createToolsArea(deps: ToolsDeps = {}): AreaModule {
+  const flasher = flasherPusher();
   return {
     area: 'tools',
     register(context: AreaContext): AreaHandlers {
+      flasher.bind(context);
       const dialogs = deps.dialogs ?? electronDialogs;
       const fetchFn: FetchLike = deps.fetch ?? ((url, init) => fetch(url, init));
       const recordingPath = deps.recordingPath ?? ((id: string) => context.controller.recordingPath(id));
@@ -327,7 +330,75 @@ export function createToolsArea(deps: ToolsDeps = {}): AreaModule {
           return pressureCall((c) => c.setTarget(kpa));
         },
         pressureStop: () => pressureCall((c) => c.stop()),
+
+        flasherWatch: () => {
+          flasher.watch();
+          return context.controller.host.flasher.view();
+        },
+        flasherUnwatch: () => flasher.unwatch(),
+        flasherStart: (request: FlashRequest) => {
+          if (!request || typeof request !== 'object') throw new Error('bad_request');
+          return context.controller.host.flasher.start({
+            portId: String(request.portId ?? ''),
+            board: request.board,
+            channel: request.channel === 'beta' ? 'beta' : 'stable',
+            wipeSettings: request.wipeSettings === true,
+            manualDownload: request.manualDownload === true,
+          });
+        },
+        flasherCancel: () => context.controller.host.flasher.cancel(),
+        flasherReset: () => context.controller.host.flasher.reset(),
       };
+    },
+    dispose() {
+      flasher.unwatchAll();
+    },
+  };
+}
+
+/**
+ * Pushes the flasher's view (`flasher` event) while a window watches it.
+ * Windows may watch more than once (a reload): the last unwatch stops it.
+ */
+function flasherPusher() {
+  let context: AreaContext | null = null;
+  let watchers = 0;
+  let stopPorts: (() => void) | null = null;
+  let stopHost: (() => void) | null = null;
+  let last = '';
+  const push = () => {
+    if (!context) return;
+    const view = context.controller.host.flasher.view();
+    const json = JSON.stringify(view);
+    if (json === last) return;
+    last = json;
+    context.emit('flasher', view);
+  };
+  const stop = () => {
+    stopPorts?.();
+    stopHost?.();
+    stopPorts = null;
+    stopHost = null;
+    last = '';
+  };
+  return {
+    bind(ctx: AreaContext) {
+      context = ctx;
+    },
+    watch() {
+      if (!context) return;
+      if (watchers++ === 0) {
+        stopPorts = context.controller.host.flasher.watch();
+        stopHost = context.controller.subscribe(push);
+      }
+    },
+    unwatch() {
+      if (watchers === 0) return;
+      if (--watchers === 0) stop();
+    },
+    unwatchAll() {
+      watchers = 0;
+      stop();
     },
   };
 }

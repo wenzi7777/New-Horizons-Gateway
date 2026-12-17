@@ -1,9 +1,9 @@
 import NhGatewayNative from '../../../modules/nh-gateway-native/src/NhGatewayNativeModule';
 import Constants from 'expo-constants';
-import { MonitorSmartphone, BatteryWarning, CloudUpload, Download, RefreshCw, Info, LogIn, LogOut, ShieldCheck, TriangleAlert, Wifi } from 'lucide-react-native';
+import { Cpu, MonitorSmartphone, BatteryWarning, CloudUpload, Download, RefreshCw, Info, LogIn, LogOut, ShieldCheck, TriangleAlert, Wifi } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { LAB_NAME, LAB_URL, UAIZU_COLOR, UNIVERSITY_URL, type Locale, type ThemeMode } from '@nhgw/ui-tokens';
 
 import type { PocketSettings, ServerTarget, SyncPolicy } from '../../host/contract';
@@ -19,6 +19,7 @@ import {
   Collapsible,
   Divider,
   FactRow,
+  ListRow,
   Mono,
   Notice,
   Screen,
@@ -33,7 +34,7 @@ import { formatBytes, formatTime, isValidPocketId, isValidServerUrl } from '../f
 import { useI18n } from '../i18n';
 import { syncErrorCode } from '../../host/sync';
 import { setOnboardingDone } from '../../host/firstRun';
-import { syncBaseUrl, type UiStyle } from '@nhgw/host';
+import { flasherText, syncBaseUrl, type UiStyle } from '@nhgw/host';
 import { usePocketSync, usePocketUpdater, useSettings, useStatus, useStore } from '../store';
 import { useTheme } from '../theme';
 import { ChoiceSegment } from '../components/ChoiceSegment';
@@ -476,7 +477,7 @@ function LanguageCard() {
 
 export function SettingsScreen() {
   const theme = useTheme();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const settings = useSettings();
   const status = useStatus();
   const save = useSave();
@@ -565,6 +566,11 @@ export function SettingsScreen() {
         <Divider />
         <FactRow label={t('storageFree')} value={formatBytes(status.storage.freeBytes)} />
       </Collapsible>
+
+      <SectionHeader title={flasherText(locale, 'title')} />
+      <Card padded={false}>
+        <ListRow title={flasherText(locale, 'title')} subtitle={flasherText(locale, 'toolCopy')} leading={<Cpu size={20} color={theme.colors.accent} />} onPress={() => router.push('/flash')} />
+      </Card>
 
       <SectionHeader title={t('sectionBench')} />
       <RelayBenchCard />

@@ -84,6 +84,20 @@ export class NodeSerial {
     port.write(Buffer.from(base64, 'base64'));
   }
 
+  async serialSetSignals(id: string, signals: { dtr: boolean; rts: boolean }): Promise<void> {
+    const port = this.open.get(id);
+    if (!port) throw new Error('serial_not_open');
+    await new Promise<void>((resolve, reject) =>
+      port.set({ dtr: signals.dtr, rts: signals.rts }, (error) => (error ? reject(error) : resolve())),
+    );
+  }
+
+  async serialSetBaud(id: string, baud: number): Promise<void> {
+    const port = this.open.get(id);
+    if (!port) throw new Error('serial_not_open');
+    await new Promise<void>((resolve, reject) => port.update({ baudRate: baud }, (error) => (error ? reject(error) : resolve())));
+  }
+
   serialClose(id: string): void {
     const port = this.open.get(id);
     if (!port) return;
