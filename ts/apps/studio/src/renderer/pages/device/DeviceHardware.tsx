@@ -17,6 +17,7 @@ import type { Payload } from '../../lib/commands';
 import { record } from '../../lib/deviceDetails';
 import { formatBytes } from '../../lib/format';
 import { useStudio } from '../../state/studio';
+import { ChoiceSegment } from '../../components/callout/ChoiceSegment';
 import { BoardIoModal } from './BoardIoModal';
 import { DEVICE_SETTINGS_STRINGS } from './settingsStrings';
 import './device-settings.css';
@@ -275,13 +276,21 @@ export function LightsCard({ device, status, disabled, busy, send }: CardProps) 
           <p className="field-note">{ds('boardLedBrightnessCopy')}</p>
         </div>
         <div className="inline-form">
-          <Select value={String(boardBrightness)} onChange={(e) => setBoardBrightness(boardLedBrightnessValue(e.target.value))} aria-label={ds('paramBrightness')}>
+          <ChoiceSegment<number>
+            label={ds('paramBrightness')}
+            value={boardBrightness}
+            options={BOARD_LED_BRIGHTNESS_OPTIONS.map((option) => ({ value: option, label: option === DEFAULT_BOARD_LED_BRIGHTNESS ? ds('boardLedBrightnessDefault') : `${Math.round(option * 100)}%` }))}
+            onChange={setBoardBrightness}
+            classic={
+              <Select value={String(boardBrightness)} onChange={(e) => setBoardBrightness(boardLedBrightnessValue(e.target.value))} aria-label={ds('paramBrightness')}>
             {BOARD_LED_BRIGHTNESS_OPTIONS.map((option) => (
               <option key={option} value={option}>
                 {option === DEFAULT_BOARD_LED_BRIGHTNESS ? ds('boardLedBrightnessDefault') : `${Math.round(option * 100)}%`}
               </option>
             ))}
           </Select>
+            }
+          />
           <button className="button primary" type="button" disabled={disabled} onClick={() => void send(ds('saveBoardLedBrightness'), { command: 'set_indicators', board_led: { brightness: boardBrightness } })}>
             {running ? t('running') : ds('saveBoardLedBrightness')}
           </button>
@@ -299,36 +308,60 @@ export function LightsCard({ device, status, disabled, busy, send }: CardProps) 
             </Field>
             <Field label={ds('externalLedPreset')} hint={ds('externalLedAppPriority')}>
               {(id) => (
-                <Select id={id} value={ext.preset} onChange={(e) => setExt({ ...ext, preset: e.target.value })}>
+                <ChoiceSegment<string>
+                  label={ds('externalLedPreset')}
+                  value={ext.preset}
+                  options={EXTERNAL_PRESETS.map((preset) => ({ value: preset, label: ds(`indicatorPreset_${preset}`) }))}
+                  onChange={(preset) => setExt({ ...ext, preset })}
+                  classic={
+                    <Select id={id} value={ext.preset} onChange={(e) => setExt({ ...ext, preset: e.target.value })}>
                   {EXTERNAL_PRESETS.map((preset) => (
                     <option key={preset} value={preset}>
                       {ds(`indicatorPreset_${preset}`)}
                     </option>
                   ))}
                 </Select>
+                  }
+                />
               )}
             </Field>
             <Field label={ds('paramBrightness')}>
               {(id) => (
-                <Select id={id} value={String(ext.brightness)} onChange={(e) => setExt({ ...ext, brightness: Number(e.target.value) || DEFAULT_EXTERNAL_LED_BRIGHTNESS })}>
+                <ChoiceSegment<number>
+                  label={ds('paramBrightness')}
+                  value={ext.brightness}
+                  options={EXTERNAL_LED_BRIGHTNESS_OPTIONS.map((option) => ({ value: option.value, label: ds(option.labelKey) }))}
+                  onChange={(brightness) => setExt({ ...ext, brightness })}
+                  classic={
+                    <Select id={id} value={String(ext.brightness)} onChange={(e) => setExt({ ...ext, brightness: Number(e.target.value) || DEFAULT_EXTERNAL_LED_BRIGHTNESS })}>
                   {EXTERNAL_LED_BRIGHTNESS_OPTIONS.map((option) => (
                     <option key={option.value} value={option.value}>
                       {ds(option.labelKey)}
                     </option>
                   ))}
                 </Select>
+                  }
+                />
               )}
             </Field>
             {ext.preset === 'solid_marker' ? (
               <Field label={ds('externalLedColor')}>
                 {(id) => (
-                  <Select id={id} value={ext.color} onChange={(e) => setExt({ ...ext, color: e.target.value })}>
+                  <ChoiceSegment<string>
+                    label={ds('externalLedColor')}
+                    value={ext.color}
+                    options={EXTERNAL_COLORS.map((color) => ({ value: color, label: ds(`indicatorColor_${color}`) }))}
+                    onChange={(color) => setExt({ ...ext, color })}
+                    classic={
+                      <Select id={id} value={ext.color} onChange={(e) => setExt({ ...ext, color: e.target.value })}>
                     {EXTERNAL_COLORS.map((color) => (
                       <option key={color} value={color}>
                         {ds(`indicatorColor_${color}`)}
                       </option>
                     ))}
                   </Select>
+                    }
+                  />
                 )}
               </Field>
             ) : null}
@@ -371,22 +404,38 @@ export function LightsCard({ device, status, disabled, busy, send }: CardProps) 
           <div className="field-grid">
             <Field label={ds('paramOledMode')}>
               {(id) => (
-                <Select id={id} value={screen.mode} onChange={(e) => setScreen({ ...screen, mode: e.target.value })}>
+                <ChoiceSegment<string>
+                  label={ds('paramOledMode')}
+                  value={screen.mode}
+                  options={(['off', 'auto', 'enabled'] as const).map((mode) => ({ value: mode, label: ds(`indicatorMode_${mode}`) }))}
+                  onChange={(mode) => setScreen({ ...screen, mode })}
+                  classic={
+                    <Select id={id} value={screen.mode} onChange={(e) => setScreen({ ...screen, mode: e.target.value })}>
                   <option value="off">{ds('indicatorMode_off')}</option>
                   <option value="auto">{ds('indicatorMode_auto')}</option>
                   <option value="enabled">{ds('indicatorMode_enabled')}</option>
                 </Select>
+                  }
+                />
               )}
             </Field>
             <Field label={ds('oledPage')}>
               {(id) => (
-                <Select id={id} value={screen.page} onChange={(e) => setScreen({ ...screen, page: e.target.value })}>
+                <ChoiceSegment<string>
+                  label={ds('oledPage')}
+                  value={screen.page}
+                  options={OLED_PAGES.map((page) => ({ value: page, label: ds(`oledPage_${page}`) }))}
+                  onChange={(page) => setScreen({ ...screen, page })}
+                  classic={
+                    <Select id={id} value={screen.page} onChange={(e) => setScreen({ ...screen, page: e.target.value })}>
                   {OLED_PAGES.map((page) => (
                     <option key={page} value={page}>
                       {ds(`oledPage_${page}`)}
                     </option>
                   ))}
                 </Select>
+                  }
+                />
               )}
             </Field>
             <Field label={ds('oledUpdateHz')}>
@@ -397,12 +446,20 @@ export function LightsCard({ device, status, disabled, busy, send }: CardProps) 
             </Field>
             <Field label={ds('oledRotation')}>
               {(id) => (
-                <Select id={id} value={screen.rotation} onChange={(e) => setScreen({ ...screen, rotation: Number(e.target.value) })}>
+                <ChoiceSegment<number>
+                  label={ds('oledRotation')}
+                  value={screen.rotation}
+                  options={(['0', '90', '180', '270'] as const).map((deg, index) => ({ value: index, label: ds(`oledRotation_${deg}`) }))}
+                  onChange={(rotation) => setScreen({ ...screen, rotation })}
+                  classic={
+                    <Select id={id} value={screen.rotation} onChange={(e) => setScreen({ ...screen, rotation: Number(e.target.value) })}>
                   <option value={0}>{ds('oledRotation_0')}</option>
                   <option value={1}>{ds('oledRotation_90')}</option>
                   <option value={2}>{ds('oledRotation_180')}</option>
                   <option value={3}>{ds('oledRotation_270')}</option>
                 </Select>
+                  }
+                />
               )}
             </Field>
           </div>

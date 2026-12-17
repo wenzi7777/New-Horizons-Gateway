@@ -5,7 +5,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CloudUpload, Pause, Play, RefreshCw, Tags, FileJson, PlugZap, LogIn, LogOut } from 'lucide-react';
 
 import type { SyncAreaStatus, SyncRecordingEntry } from '../../../shared/areas/sync';
-import { Card, Facts, Field, Notice, Segmented, TextInput } from '../../components/ui';
+import { ChoiceSegment } from '../../components/callout/ChoiceSegment';
+import { Card, Facts, Field, Notice, TextInput } from '../../components/ui';
 import { useStudio } from '../../state/studio';
 import { useAreaT } from '../i18n';
 import { syncApi } from './api';
@@ -152,7 +153,7 @@ export default function SyncSettingsSection() {
       </Card>
 
       <Card title={st('policyTitle')} copy={st('policyCopy')}>
-        <Segmented<Policy>
+        <ChoiceSegment<Policy>
           label={st('policyTitle')}
           value={policy}
           options={[

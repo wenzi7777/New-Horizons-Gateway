@@ -38,6 +38,7 @@ import { DevicesPage } from './pages/DevicesPage';
 import { RecordingsPage } from './pages/RecordingsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { formatTime } from './lib/format';
+import { useOpenedAppFiles } from './areas/apps/lib/openedFiles';
 
 const LivePage = lazy(() => import('./pages/LivePage'));
 const ProfilesPage = lazy(() => import('./areas/profiles/Page'));
@@ -95,6 +96,7 @@ export function App() {
   useEffect(() => {
     if (!authRejected) setReauthLater(false);
   }, [authRejected]);
+  useOpenedAppFiles(api, navigate);
   useEffect(() => {
     const app = appApi(api);
     void app.getPrefs().then((prefs) => setOnboarding(!prefs.onboardingDone), () => undefined);

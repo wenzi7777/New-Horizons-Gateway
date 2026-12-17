@@ -1,8 +1,7 @@
 // The "Illustrated" interface's big choice buttons on a phone: one card per
-// option, the chosen one outlined in the accent colour with a check (Studio's
+// option, the chosen one filled with the accent colour, no check (Studio's
 // components/callout/ChoiceSegment.tsx). Same props and behaviour as
 // SegmentedControl, which the classic interface still shows.
-import { Check } from 'lucide-react-native';
 import { Pressable, Text, View } from 'react-native';
 
 import { useSettings } from '../store';
@@ -38,30 +37,15 @@ export function ChoiceSegment<T extends string | number>(props: {
               minHeight: 50,
               flexDirection: 'row',
               alignItems: 'center',
-              gap: 8,
               paddingHorizontal: 10,
               paddingVertical: 8,
               borderRadius: 12,
-              borderWidth: selected ? 2 : 1,
+              borderWidth: 1,
               borderColor: selected ? colors.accent : colors.lineStrong,
-              backgroundColor: selected ? colors.accentSoft : pressed ? colors.panelSoft : colors.panelSolid,
+              backgroundColor: selected ? colors.accent : pressed ? colors.panelSoft : colors.panelSolid,
             })}
           >
-            <View
-              style={{
-                width: 20,
-                height: 20,
-                borderRadius: 10,
-                alignItems: 'center',
-                justifyContent: 'center',
-                borderWidth: selected ? 0 : 1.5,
-                borderColor: colors.lineStrong,
-                backgroundColor: selected ? colors.accent : 'transparent',
-              }}
-            >
-              {selected ? <Check size={13} strokeWidth={3} color="#fff" /> : null}
-            </View>
-            <Text numberOfLines={2} style={{ flex: 1, fontSize: 14, fontWeight: selected ? '700' : '500', color: colors.text }}>
+            <Text numberOfLines={2} style={{ flex: 1, fontSize: 14, fontWeight: selected ? '700' : '500', color: selected ? colors.onAccent : colors.text }}>
               {option.label}
             </Text>
           </Pressable>

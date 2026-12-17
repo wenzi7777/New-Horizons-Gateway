@@ -20,6 +20,7 @@ import {
 
 import type { DeviceView } from '../../../shared/contract';
 import { Card, Field, Notice, OnOffApply, Select, TextInput } from '../../components/ui';
+import { ChoiceSegment } from '../../components/callout/ChoiceSegment';
 import { isWiredDevice, useWired, useWiredT } from '../../components/wired/useWired';
 import { useStudio } from '../../state/studio';
 
@@ -178,10 +179,21 @@ export function WiredSetupCard({ device, status, send }: { device: DeviceView; s
       <Field label={wt('transportTitle')} hint={transportNote || wt('transportHint')}>
         {(id) => (
           <span className="wired-wifi-actions">
-            <Select id={id} value={transport} onChange={(e) => setTransport(e.target.value as BootTransport)}>
+            <ChoiceSegment<BootTransport>
+              label={wt('transportTitle')}
+              value={transport}
+              options={[
+                { value: 'wifi_udp', label: wt('transportWifi') },
+                { value: 'espnow', label: wt('transportEspnow') },
+              ]}
+              onChange={setTransport}
+              classic={
+                <Select id={id} value={transport} onChange={(e) => setTransport(e.target.value as BootTransport)}>
               <option value="wifi_udp">{wt('transportWifi')}</option>
               <option value="espnow">{wt('transportEspnow')}</option>
             </Select>
+              }
+            />
             <button type="button" className="button compact" disabled={transport === savedTransport} onClick={() => void saveTransport()}>
               {wt('apply')}
             </button>

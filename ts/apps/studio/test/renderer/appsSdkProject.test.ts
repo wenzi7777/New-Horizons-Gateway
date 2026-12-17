@@ -57,6 +57,10 @@ test("opened files are recognised by name and content", async () => {
   // A .nha is a compiled package, not a source: there is nothing to edit.
   assert.equal(project.kindOfFile("app.nha", '{"kind": "flow"}'), null);
   assert.equal(project.kindOfFile("data.json", '{"kind": "flow"}'), null);
+  // A .nhapp is any one source in one file: a view by its JSON kind, else a flow.
+  assert.equal(project.kindOfFile("tilt.nhapp", 'export const manifest = { id: "tilt" };'), "flow");
+  assert.equal(project.kindOfFile("scope.NHAPP", '{"kind": "readout"}'), "readout");
+  assert.equal(project.kindOfFile("mon.nhapp", '{"kind": "panel"}'), "panel");
 });
 
 test("export carries the exact bytes the library build would publish", async () => {

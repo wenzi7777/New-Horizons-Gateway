@@ -631,7 +631,7 @@
 /* Install NHOS (FlasherTool) */
 .flasher-form { gap: 14px; }
 .flasher-field { display: grid; gap: 6px; }
-.flasher-port { display: inline-flex; align-items: center; gap: 4px; }
+.flasher-port { display: inline-flex; align-items: center; gap: 4px; overflow-wrap: anywhere; }
 .flasher-progress { display: flex; align-items: center; gap: 10px; }
 .flasher-progress .progress-track { flex: 1; }
 .flasher-log { max-height: 260px; overflow: auto; margin: 0; padding: 8px 10px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--text) 5%, transparent); font-size: 12px; white-space: pre-wrap; }

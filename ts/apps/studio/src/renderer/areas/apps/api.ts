@@ -1,8 +1,10 @@
 // Typed client for the "apps" area (see ../../../shared/areas/apps.ts).
-import type { AppsAreaApi } from '../../../shared/areas/apps';
+import type { AppsAreaApi, AppsAreaEvents } from '../../../shared/areas/apps';
 import type { StudioApi } from '../../../shared/contract';
 
-export type AppsClient = AppsAreaApi;
+export type AppsClient = AppsAreaApi & {
+  on<E extends keyof AppsAreaEvents>(event: E, listener: (payload: AppsAreaEvents[E]) => void): () => void;
+};
 
 export function appsApi(api: StudioApi): AppsClient {
   const call =
@@ -22,9 +24,13 @@ export function appsApi(api: StudioApi): AppsClient {
     saveProject: call('saveProject'),
     deleteProject: call('deleteProject'),
     openSourceFile: call('openSourceFile'),
+    takeOpenedFiles: call('takeOpenedFiles'),
+    linkProjectFile: call('linkProjectFile'),
+    saveSourceAs: call('saveSourceAs'),
     exportFiles: call('exportFiles'),
     revealProject: call('revealProject'),
     projectsFolder: call('projectsFolder'),
+    on: (event, listener) => api.onAreaEvent('apps', event, listener as (payload: unknown) => void),
   };
 }
 

@@ -30,6 +30,7 @@ import { dark, light, resolveTheme } from '@nhgw/ui-tokens';
 
 import type { SplashPrompt } from '../shared/areas/app';
 import { AREA_MODULES, AreaRegistry } from './areas';
+import { openedFiles } from './areas/apps';
 import { syncArea } from './areas/sync';
 import { appService, configureAppArea } from './areas/app';
 import { QuitRequested, StartupSequence, waitFor, type StepBody, type StepResult } from './app/startup';
@@ -314,7 +315,28 @@ function main(): void {
     logger?.info(`${PRODUCT_NAME} stopped`);
   };
 
-  app.on('second-instance', () => {
+  /**
+   * A .nhapp / .nha the OS asked us to open (double-click, Open With, a file
+   * dropped on the Dock icon): queued for the apps area, which tells the
+   * window; before start-up is done the window drains the queue when it loads.
+   */
+  const openFromOs = (args: readonly string[]): boolean => {
+    let any = false;
+    for (const arg of args) {
+      if (!arg.startsWith('-') && openedFiles.push(arg)) any = true;
+    }
+    return any;
+  };
+  // macOS: may arrive before 'ready'; preventDefault tells the OS we took it.
+  app.on('open-file', (event, path) => {
+    event.preventDefault();
+    if (openFromOs([path]) && app.isReady() && startupDone) showWindow();
+  });
+  // Windows / Linux: the file is an argument, of this launch or of a second one.
+  if (!IS_MAC) openFromOs(process.argv.slice(1));
+
+  app.on('second-instance', (_event, argv) => {
+    if (!IS_MAC) openFromOs(argv.slice(1));
     if (app.isReady() && startupDone) showWindow();
     else splashWindow?.focus();
   });

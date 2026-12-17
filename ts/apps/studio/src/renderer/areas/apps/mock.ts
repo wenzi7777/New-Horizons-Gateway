@@ -80,6 +80,9 @@ export const appsMock: AreaMock = () => {
       projects.delete(id);
     },
     openSourceFile: () => null,
+    takeOpenedFiles: () => [],
+    linkProjectFile: () => 'app.nhapp',
+    saveSourceAs: () => null,
     exportFiles: () => null,
     revealProject: () => undefined,
     projectsFolder: () => '/Users/preview/Documents/NH Studio/apps',

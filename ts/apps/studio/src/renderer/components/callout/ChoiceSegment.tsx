@@ -1,10 +1,8 @@
 // The "Illustrated" interface's big choice buttons: one card per option, the
-// chosen one outlined in the accent colour with a check (a printer's
-// "Cooling ✓ / Heating ○"). Same behaviour as what it replaces: picking only
+// chosen one filled with the accent colour (no check mark). Same behaviour as what it replaces: picking only
 // changes the draft or runs the same handler, Apply stays where it was. In the
 // classic interface it renders `classic`, or by default the same options as a
 // Segmented control. The Desktop has a copy.
-import { Check } from 'lucide-react';
 import { useRef, type ReactNode } from 'react';
 
 import { useStudio } from '../../state/studio';
@@ -43,7 +41,7 @@ export function ChoiceSegment<V extends string | number>({
     refs.current[next]?.focus();
   };
   return (
-    <div className="choice-segment" role="radiogroup" aria-label={label} style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
+    <div className="choice-segment" role="radiogroup" aria-label={label} style={{ gridTemplateColumns: options.length > 4 ? 'repeat(auto-fill, minmax(150px, 1fr))' : `repeat(${options.length}, minmax(0, 1fr))` }}>
       {options.map((option, index) => {
         const active = option.value === value;
         return (
@@ -69,9 +67,6 @@ export function ChoiceSegment<V extends string | number>({
               }
             }}
           >
-            <span className="choice-check" aria-hidden="true">
-              {active ? <Check size={13} strokeWidth={3} /> : null}
-            </span>
             <span className="choice-text">
               <strong>{option.label}</strong>
               {option.detail ? <small>{option.detail}</small> : null}

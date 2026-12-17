@@ -328,13 +328,22 @@ function ExperimentalSection({ view, disabled, busy, send }: SectionProps) {
         <div className="field-grid">
           <Field label={t('filterMedian')}>
             {(id) => (
-              <Select id={id} value={filter.median} disabled={!filter.enabled} onChange={(e) => setFilter({ ...filter, median: Number(e.target.value) })}>
+              <ChoiceSegment<number>
+                label={t('filterMedian')}
+                value={filter.median}
+                disabled={!filter.enabled}
+                options={FILTER_MEDIANS.map((m) => ({ value: m, label: m === 1 ? `1 (${t('filterMedianOff')})` : String(m) }))}
+                onChange={(median) => setFilter({ ...filter, median })}
+                classic={
+                  <Select id={id} value={filter.median} disabled={!filter.enabled} onChange={(e) => setFilter({ ...filter, median: Number(e.target.value) })}>
                 {FILTER_MEDIANS.map((m) => (
                   <option key={m} value={m}>
                     {m === 1 ? `1 (${t('filterMedianOff')})` : m}
                   </option>
                 ))}
               </Select>
+                }
+              />
             )}
           </Field>
           <Field label={t('filterAlpha')} hint={t('filterAlphaHint')}>
@@ -500,13 +509,21 @@ function PowerSection({ device, status, view, disabled, busy, send, ask }: Secti
       </Card>
       <Card title={t('chargeProfile')} copy={t('chargeProfileCopy')}>
         <div className="inline-form">
-          <Select aria-label={t('chargeProfile')} value={profile} onChange={(e) => setProfile(e.target.value)}>
+          <ChoiceSegment<string>
+            label={t('chargeProfile')}
+            value={profile}
+            options={CHARGE_PROFILES.map((p) => ({ value: p, label: t(`charge_${p}`) }))}
+            onChange={setProfile}
+            classic={
+              <Select aria-label={t('chargeProfile')} value={profile} onChange={(e) => setProfile(e.target.value)}>
             {CHARGE_PROFILES.map((p) => (
               <option key={p} value={p}>
                 {t(`charge_${p}`)}
               </option>
             ))}
           </Select>
+            }
+          />
           <SaveRow dirty={profileDirty} onRevert={resetProfile} disabled={disabled || !profileDirty} running={busy === 'set_charge_profile'} onSave={() => void send(t('chargeProfile'), chargeProfileCommand(profile)).then((o) => o.ok && resetProfile())} />
         </div>
       </Card>
@@ -519,7 +536,16 @@ function PowerSection({ device, status, view, disabled, busy, send, ask }: Secti
         <div className="field-grid three">
           <Field label={t('batteryCapacity')}>
             {(id) => (
-              <Select id={id} value={pack.choice} onChange={(e) => setPack({ ...pack, choice: e.target.value as BatteryCapacityChoice })}>
+              <ChoiceSegment<BatteryCapacityChoice>
+                label={t('batteryCapacity')}
+                value={pack.choice}
+                options={[
+                  ...BATTERY_PRESETS.map((p) => ({ value: String(p.capacityMah) as BatteryCapacityChoice, label: `${p.capacityMah} mAh`, detail: `${p.maxChargeCurrentMa} mA` })),
+                  { value: 'custom' as BatteryCapacityChoice, label: t('batteryCustom') },
+                ]}
+                onChange={(choice) => setPack({ ...pack, choice })}
+                classic={
+                  <Select id={id} value={pack.choice} onChange={(e) => setPack({ ...pack, choice: e.target.value as BatteryCapacityChoice })}>
                 {BATTERY_PRESETS.map((p) => (
                   <option key={p.capacityMah} value={String(p.capacityMah)}>
                     {p.capacityMah} mAh · {p.maxChargeCurrentMa} mA
@@ -527,6 +553,8 @@ function PowerSection({ device, status, view, disabled, busy, send, ask }: Secti
                 ))}
                 <option value="custom">{t('batteryCustom')}</option>
               </Select>
+                }
+              />
             )}
           </Field>
           {pack.choice === 'custom' ? (
@@ -864,13 +892,21 @@ function LogsSection({ device, view, disabled, busy, send, ask }: SectionProps &
       <div className="field-grid">
         <Field label={t('logLevel')}>
           {(id) => (
-            <Select id={id} value={log.level} onChange={(e) => setLog({ ...log, level: e.target.value })}>
+            <ChoiceSegment<string>
+              label={t('logLevel')}
+              value={log.level}
+              options={LOG_LEVELS.map((level) => ({ value: level, label: level }))}
+              onChange={(level) => setLog({ ...log, level })}
+              classic={
+                <Select id={id} value={log.level} onChange={(e) => setLog({ ...log, level: e.target.value })}>
               {LOG_LEVELS.map((level) => (
                 <option key={level} value={level}>
                   {level}
                 </option>
               ))}
             </Select>
+              }
+            />
           )}
         </Field>
         <div className="field">

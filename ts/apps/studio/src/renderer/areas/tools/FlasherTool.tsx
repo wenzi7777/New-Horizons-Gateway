@@ -16,7 +16,8 @@ import {
   type FlasherView,
 } from '@nhgw/host';
 
-import { Card, Disclosure, Facts, Notice, Segmented, SwitchRow, useConfirm } from '../../components/ui';
+import { ChoiceSegment } from '../../components/callout/ChoiceSegment';
+import { Card, Disclosure, Facts, Notice, SwitchRow, useConfirm } from '../../components/ui';
 import { useStudio } from '../../state/studio';
 import { toolsApi } from './api';
 import './tools-terminal-files.css';
@@ -119,7 +120,7 @@ export function FlasherTool() {
             {ports.length === 0 ? (
               <Notice kind="info">{ft('noPorts')}</Notice>
             ) : (
-              <Segmented
+              <ChoiceSegment
                 label={ft('stepPort')}
                 value={portId || null}
                 onChange={setPortId}
@@ -127,23 +128,24 @@ export function FlasherTool() {
                   value: p.id,
                   label: (
                     <span className="flasher-port">
-                      <Usb size={13} aria-hidden="true" /> {p.name} <span className="muted">· {ft(p.usb === 'usb_jtag' ? 'portJtag' : 'portUart')}</span>
+                      <Usb size={13} aria-hidden="true" /> {p.name}
                     </span>
                   ),
+                  detail: ft(p.usb === 'usb_jtag' ? 'portJtag' : 'portUart'),
                 }))}
               />
             )}
           </div>
           <div className="flasher-field">
             <strong>{ft('stepBoard')}</strong>
-            <Segmented label={ft('stepBoard')} value={board} onChange={setBoard} options={FLASH_BOARDS.map((b) => ({ value: b.key, label: b.name }))} />
+            <ChoiceSegment label={ft('stepBoard')} value={board} onChange={setBoard} options={FLASH_BOARDS.map((b) => ({ value: b.key, label: b.name }))} />
             {port && (port.usb === 'usb_jtag') !== (boardInfo.hint === 'auto_or_boot_rst') ? (
               <Notice kind="warning">{ft('portMismatch', { board: boardInfo.name, usb: ft(port.usb === 'usb_jtag' ? 'portJtag' : 'portUart') })}</Notice>
             ) : null}
           </div>
           <div className="flasher-field">
             <strong>{ft('channel')}</strong>
-            <Segmented
+            <ChoiceSegment
               label={ft('channel')}
               value={channel}
               onChange={setChannel}

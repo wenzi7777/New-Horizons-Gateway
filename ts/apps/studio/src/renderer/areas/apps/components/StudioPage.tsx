@@ -4,12 +4,13 @@
 // by the main process shortly after each edit; sources open through a file
 // dialog and the App Library, and leave through Export or Install.
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { BookOpen, Cpu, FilePlus2, FolderOpen, FolderSearch, Library, Sparkles, Trash2, UserRound, X } from 'lucide-react';
+import { BookOpen, Cpu, FileDown, FilePlus2, FolderOpen, FolderSearch, Library, Sparkles, Trash2, UserRound, X } from 'lucide-react';
 
 import { Notice, useConfirm, TextInput } from '../../../components/ui';
 import { useStudio } from '../../../state/studio';
 import { appsApi, errorCode } from '../api';
 import { localised, type AppCatalogEntry } from '../lib/appLibrary';
+import { onOpened, takeOpenedSources, type OpenedSourceItem } from '../lib/openedFiles';
 import { AUTO_FILLED_AUTHORS, loadStudioAuthor, saveStudioAuthor } from '../lib/sdkAuthor';
 import {
   appIdOf,
@@ -185,16 +186,74 @@ export default function StudioPage({ projectId, go }: { projectId: string | null
   };
   const createProject = (kind: SdkKind) => addProject(newProject(kind, templateFor(kind)(freshAppId(list, kind === 'flow' ? 'my_app' : `my_${kind}`), author)));
 
+  const setFile = (id: string, file: string) => setProjects((current) => (current ?? []).map((project) => (project.id === id ? { ...project, file } : project)));
+  const link = (id: string, token: string) => {
+    client.linkProjectFile(id, token).then(
+      (name) => setFile(id, name),
+      (error: unknown) => setSaveError(errorCode(error)),
+    );
+  };
+
+  /** A source from the open dialog or the OS; a .nhapp comes with a link and is written back to on every save. */
+  const openSource = (file: { name: string; text: string; link?: string; projectId?: string }) => {
+    const known = file.projectId ? projectsRef.current?.find((project) => project.id === file.projectId) : undefined;
+    if (known) {
+      // Already open: the file on disk wins.
+      if (known.source !== file.text) {
+        setProjects((current) =>
+          (current ?? []).map((project) =>
+            project.id === known.id ? { ...project, source: file.text, kind: isViewKind(project.kind) ? viewKindOfSource(file.text) ?? project.kind : project.kind, updatedAt: Date.now() } : project,
+          ),
+        );
+      }
+      setActive(known.id);
+      if (file.link) link(known.id, file.link);
+      return;
+    }
+    const kind = kindOfFile(file.name, file.text);
+    if (!kind) {
+      setOpenError(t('sdkOpenUnsupported', { name: file.name }));
+      return;
+    }
+    const project = newProject(kind, file.text);
+    addProject(project);
+    if (file.link) link(project.id, file.link);
+  };
+
   const openFile = async () => {
     setOpenError('');
     try {
       const file = await client.openSourceFile();
-      if (!file) return;
-      const kind = kindOfFile(file.name, file.text);
-      if (!kind) setOpenError(t('sdkOpenUnsupported', { name: file.name }));
-      else addProject(newProject(kind, file.text));
+      if (file) openSource(file);
     } catch (error) {
       setOpenError(errorCode(error));
+    }
+  };
+
+  // .nhapp files the OS opened with Studio (double-click …): now, and as more arrive.
+  const projectsRef = useRef<SdkProject[] | null>(null);
+  projectsRef.current = projects;
+  const openSourceRef = useRef<(item: OpenedSourceItem) => void>(() => undefined);
+  openSourceRef.current = (item) => {
+    if (item.type === 'error') setOpenError(t('sdkOpenedFileFailed', { name: item.name, error: item.error }));
+    else openSource(item);
+  };
+  const loaded = projects !== null;
+  useEffect(() => {
+    if (!loaded) return;
+    const drain = () => {
+      for (const item of takeOpenedSources()) openSourceRef.current(item);
+    };
+    drain();
+    return onOpened(drain);
+  }, [loaded]);
+
+  const saveAs = async (project: SdkProject) => {
+    try {
+      const name = await client.saveSourceAs(project.id, project.source, appIdOf(project) || 'app');
+      if (name) setFile(project.id, name);
+    } catch (error) {
+      setSaveError(errorCode(error));
     }
   };
 
@@ -294,6 +353,7 @@ export default function StudioPage({ projectId, go }: { projectId: string | null
                     <span className="muted">
                       {KIND_LABEL[project.kind]}
                       {project.origin ? ` · ${t('sdkFromLibrary')}` : ''}
+                      {project.file ? ` · ${project.file}` : ''}
                     </span>
                   </button>
                   <button type="button" className="button ghost icon-button" onClick={() => void client.revealProject(project.id)} aria-label={t('appsRevealProject')} title={t('appsRevealProject')}>
@@ -312,10 +372,14 @@ export default function StudioPage({ projectId, go }: { projectId: string | null
         <section className="apps-editor" aria-label={t('sdkEditor')}>
           <div className="apps-editor-toolbar">
             <span className={`apps-status-dot ${analysis.ok ? 'ok' : 'fail'}`} aria-hidden="true" />
-            <strong className="mono">{sourceFilename(active.kind)}</strong>
+            <strong className="mono" title={active.file ? t('sdkLinkedFile', { name: active.file }) : undefined}>{active.file ?? sourceFilename(active.kind)}</strong>
             <span className="muted" role="status">
               {analysis.ok ? t('sdkStatusOk') : t('sdkStatusErrors', { count: errorCount })}
             </span>
+            <button type="button" className="button ghost tiny" onClick={() => void saveAs(active)} title={t('sdkSaveAsNhappHint')}>
+              <FileDown size={13} aria-hidden="true" />
+              {t('sdkSaveAsNhapp')}
+            </button>
             <button type="button" className="button ghost tiny apps-target" onClick={() => setTab('emulator')} title={t('sdkTargetHint')}>
               <Cpu size={13} aria-hidden="true" />
               {t('sdkTarget')} <strong>{target.label}</strong>

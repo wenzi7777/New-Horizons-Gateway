@@ -7,6 +7,7 @@ import { Facts, Notice, TextInput } from '../../../components/ui';
 import { useStudio } from '../../../state/studio';
 import { appsApi, errorCode } from '../api';
 import { categoriesOf, localised, type AppCatalogEntry, type AppPackage } from '../lib/appLibrary';
+import { onOpened, takeOpenedPackages } from '../lib/openedFiles';
 import { useAppsT } from '../strings';
 import { AppInstallDialog } from './AppInstallDialog';
 import { AppIcon } from './AppIcon';
@@ -47,6 +48,23 @@ export function LibraryPage({ appId, go }: { appId: string | null; go: (path: st
   useEffect(() => {
     void load();
   }, [load]);
+
+  // A .nha the OS opened with Studio (double-click …): straight to the install dialog.
+  useEffect(() => {
+    const drain = () => {
+      const items = takeOpenedPackages();
+      const last = items[items.length - 1];
+      if (!last) return;
+      if ('pkg' in last) {
+        setSideloadError('');
+        setSideload(last.pkg);
+      } else {
+        setSideloadError(`${last.name}: ${last.error}`);
+      }
+    };
+    drain();
+    return onOpened(drain);
+  }, []);
 
   const categories = useMemo(() => categoriesOf(items), [items]);
   const visible = useMemo(() => {

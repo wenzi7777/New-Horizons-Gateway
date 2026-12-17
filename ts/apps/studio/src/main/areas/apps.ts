@@ -1,16 +1,17 @@
 // Main-process handlers of the "apps" area (see ../../shared/areas/apps.ts):
 // the App Library client (@nhgw/host apps; cache under <userData>/app-library),
 // App Studio projects as files under <dataFolder>/apps/<project>/, and the
-// open / save dialogs. Electron is reached only through AppsAreaPorts, so the
-// handlers are testable with fakes.
+// open / save dialogs, and the .nhapp / .nha files the OS opens with Studio
+// (main.ts hands their paths to openedFiles). Electron is reached only through
+// AppsAreaPorts, so the handlers are testable with fakes.
 
-import { createHash } from 'node:crypto';
-import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { createHash, randomUUID } from 'node:crypto';
+import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join, resolve, sep } from 'node:path';
 
 import { apps } from '@nhgw/host';
 
-import type { AppCatalog, AppCatalogEntry, AppKind, AppPackage, AppSource, AppsAreaApi, ExportFile, StudioProject } from '../../shared/areas/apps';
+import { NHAPP_SOURCE_EXT, type AppCatalog, type AppCatalogEntry, type AppKind, type AppPackage, type AppSource, type AppsAreaApi, type ExportFile, type OpenedFile, type StudioProject } from '../../shared/areas/apps';
 import type { AreaContext, AreaHandlers, AreaModule } from './registry';
 
 export interface AppsAreaPorts {
@@ -19,6 +20,8 @@ export interface AppsAreaPorts {
   openFile(options: { title: string; extensions: string[] }): Promise<string | null>;
   /** Folder picker: the chosen absolute path, or null. */
   chooseFolder(title: string): Promise<string | null>;
+  /** Save dialog: the chosen absolute path, or null. */
+  saveFile(options: { title: string; defaultName: string; extensions: string[] }): Promise<string | null>;
   reveal(path: string): Promise<void>;
 }
 
@@ -29,6 +32,47 @@ const MAX_README_BYTES = 256 * 1024;
 const MAX_ICON_BYTES = 256 * 1024;
 const EXPORT_NAME_RE = /^(app\.ts|readout\.json|panel\.json|app\.nha|meta\.json|README\.md)$/;
 const KINDS: readonly AppKind[] = ['flow', 'readout', 'panel'];
+const MAX_PACKAGE_FILE = 64 * 1024;
+const PACKAGE_EXT = '.nha';
+/** Beside project.json: { "path": <absolute .nhapp path> }, written only by the main process. */
+const LINK_FILE = 'file.json';
+
+/** True for the files Studio opens from the OS: an app's source (.nhapp) or package (.nha). */
+export function isOpenableAppFile(path: string): boolean {
+  const ext = extname(path).toLowerCase();
+  return ext === NHAPP_SOURCE_EXT || ext === PACKAGE_EXT;
+}
+
+/**
+ * Paths the OS asked Studio to open, kept until the renderer takes them.
+ * macOS sends open-file before the app is ready (and before any window), so
+ * main.ts queues here from the start and the window drains it once loaded.
+ */
+export class OpenedFileQueue {
+  private paths: string[] = [];
+  private listener: (() => void) | null = null;
+
+  /** False (and nothing queued) for anything but a .nhapp / .nha. */
+  push(path: string): boolean {
+    if (!path || !isOpenableAppFile(path)) return false;
+    const full = resolve(path);
+    if (!this.paths.includes(full)) this.paths.push(full);
+    this.listener?.();
+    return true;
+  }
+
+  take(): string[] {
+    const out = this.paths;
+    this.paths = [];
+    return out;
+  }
+
+  onPush(listener: (() => void) | null): void {
+    this.listener = listener;
+  }
+}
+
+export const openedFiles = new OpenedFileQueue();
 
 export function sourceFilename(kind: AppKind): string {
   return kind === 'flow' ? 'app.ts' : kind === 'panel' ? 'panel.json' : 'readout.json';
@@ -111,6 +155,13 @@ function electronPorts(): AppsAreaPorts {
       const result = window ? await dialog.showOpenDialog(window, options) : await dialog.showOpenDialog(options);
       return result.canceled ? null : result.filePaths[0] ?? null;
     },
+    async saveFile({ title, defaultName, extensions }) {
+      const { BrowserWindow, dialog } = await electron();
+      const window = BrowserWindow.getFocusedWindow();
+      const options = { title, defaultPath: defaultName, filters: [{ name: title, extensions }] };
+      const result = window ? await dialog.showSaveDialog(window, options) : await dialog.showSaveDialog(options);
+      return result.canceled || !result.filePath ? null : result.filePath;
+    },
     async chooseFolder(title) {
       const { BrowserWindow, dialog } = await electron();
       const window = BrowserWindow.getFocusedWindow();
@@ -192,10 +243,12 @@ export interface AppsAreaOptions {
   indexUrl?: string;
   allowedHosts?: readonly string[];
   now?: () => number;
+  /** Where the OS's opened files arrive (default: the process-wide openedFiles). */
+  opened?: OpenedFileQueue;
 }
 
 /** The handlers, given a context; exported for tests. */
-export function appsHandlers(context: Pick<AreaContext, 'controller' | 'userDataDir'>, options: AppsAreaOptions = {}): AreaHandlers {
+export function appsHandlers(context: Pick<AreaContext, 'controller' | 'userDataDir'> & Partial<Pick<AreaContext, 'emit'>>, options: AppsAreaOptions = {}): AreaHandlers {
   const ports: AppsAreaPorts = { ...electronPorts(), ...options.ports };
   const allowedHosts = options.allowedHosts ?? apps.DEFAULT_ALLOWED_HOSTS;
   const library = new apps.AppLibrary({
@@ -208,6 +261,71 @@ export function appsHandlers(context: Pick<AreaContext, 'controller' | 'userData
   });
   const projectsRoot = () => join(context.controller.settings().dataFolder, 'apps');
   const projectDir = (id: string) => join(projectsRoot(), id);
+  const opened = options.opened ?? openedFiles;
+  opened.onPush(() => context.emit?.('opened'));
+  /** Link tokens handed to the renderer -> the .nhapp path they stand for (this run only). */
+  const links = new Map<string, string>();
+  const newLink = (path: string) => {
+    const token = randomUUID();
+    links.set(token, path);
+    return token;
+  };
+
+  const readText = async (path: string): Promise<string> => {
+    const bytes = await readFile(path);
+    if (bytes.length > MAX_SOURCE_FILE) throw new Error('source_too_large');
+    try {
+      return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    } catch {
+      throw new Error('source_not_utf8');
+    }
+  };
+  /** The .nhapp a project is linked to, or null. */
+  const linkedPath = async (id: string): Promise<string | null> => {
+    try {
+      const path = (JSON.parse(await readFile(join(projectDir(id), LINK_FILE), 'utf8')) as { path?: unknown }).path;
+      return typeof path === 'string' && extname(path).toLowerCase() === NHAPP_SOURCE_EXT ? path : null;
+    } catch {
+      return null;
+    }
+  };
+  const writeLink = async (id: string, path: string) => {
+    await mkdir(projectDir(id), { recursive: true });
+    await writeFile(join(projectDir(id), LINK_FILE), `${JSON.stringify({ path }, null, 2)}\n`, 'utf8');
+  };
+  /** Writes next to the target, then renames over it, so a crash never leaves half a file. */
+  const writeAtomic = async (path: string, text: string) => {
+    const temp = join(dirname(path), `.${basename(path)}.${process.pid}.tmp`);
+    await writeFile(temp, text, 'utf8');
+    await rename(temp, path);
+  };
+  const projectLinkedTo = async (path: string): Promise<string | null> => {
+    let names: string[];
+    try {
+      names = await readdir(projectsRoot());
+    } catch {
+      return null;
+    }
+    for (const name of names) {
+      if (PROJECT_ID_RE.test(name) && (await linkedPath(name)) === path) return name;
+    }
+    return null;
+  };
+  const openOne = async (path: string): Promise<OpenedFile> => {
+    const name = basename(path);
+    try {
+      if (extname(path).toLowerCase() === PACKAGE_EXT) {
+        if ((await stat(path)).size > MAX_PACKAGE_FILE) throw new Error('package_too_large');
+        return { type: 'package', name, pkg: (await library.importPackage(new Uint8Array(await readFile(path)))) as AppPackage };
+      }
+      const text = await readText(path);
+      const projectId = await projectLinkedTo(path);
+      return { type: 'source', name, text, link: newLink(path), ...(projectId ? { projectId } : {}) };
+    } catch (error) {
+      const code = (error as { code?: unknown }).code === 'ENOENT' ? 'file_not_found' : error instanceof Error ? error.message : String(error);
+      return { type: 'error', name, error: code };
+    }
+  };
 
   const fetchSmall = async (url: string, maxBytes: number): Promise<{ bytes: Uint8Array; type: string } | null> => {
     try {
@@ -279,7 +397,10 @@ export function appsHandlers(context: Pick<AreaContext, 'controller' | 'userData
           if (!kind || !KINDS.includes(kind)) continue;
           const source = await readFile(join(projectDir(name), sourceFilename(kind)), 'utf8');
           const project = projectFromDisk(name, meta, source);
-          if (project) projects.push(project);
+          if (!project) continue;
+          const file = await linkedPath(name);
+          if (file) project.file = basename(file);
+          projects.push(project);
         } catch {
           // Not a project (or half written): skipped, never deleted.
         }
@@ -302,17 +423,56 @@ export function appsHandlers(context: Pick<AreaContext, 'controller' | 'userData
       }
       const meta = { kind: project.kind, origin: project.origin, updatedAt: project.updatedAt || Date.now() };
       await write('project.json', `${JSON.stringify(meta, null, 2)}\n`);
+      // A project opened from a .nhapp keeps that file up to date.
+      const file = await linkedPath(project.id);
+      if (file) {
+        let current: string | null = null;
+        try {
+          current = await readFile(file, 'utf8');
+        } catch {
+          // Gone or unreadable: written anew below.
+        }
+        if (current !== project.source) {
+          try {
+            await writeAtomic(file, project.source);
+          } catch {
+            throw new Error('linked_file_unwritable');
+          }
+        }
+      }
     },
     async deleteProject(projectId) {
       const id = projectIdArg(projectId);
       await rm(projectDir(id), { recursive: true, force: true });
     },
     async openSourceFile() {
-      const path = await ports.openFile({ title: 'App source', extensions: ['ts', 'json'] });
+      const path = await ports.openFile({ title: 'App source', extensions: ['nhapp', 'ts', 'json'] });
       if (!path) return null;
-      const bytes = await readFile(path);
-      if (bytes.length > MAX_SOURCE_FILE) throw new Error('source_too_large');
-      return { name: basename(path), text: bytes.toString('utf8') };
+      const text = await readText(path);
+      return extname(path).toLowerCase() === NHAPP_SOURCE_EXT ? { name: basename(path), text, link: newLink(path) } : { name: basename(path), text };
+    },
+    async takeOpenedFiles() {
+      const out: OpenedFile[] = [];
+      for (const path of opened.take()) out.push(await openOne(path));
+      return out;
+    },
+    async linkProjectFile(projectId, link) {
+      const id = projectIdArg(projectId);
+      const path = typeof link === 'string' ? links.get(link) : undefined;
+      if (!path) throw new Error('invalid_link');
+      await writeLink(id, path);
+      return basename(path);
+    },
+    async saveSourceAs(projectId, source, defaultName) {
+      const id = projectIdArg(projectId);
+      if (typeof source !== 'string' || source.length > MAX_PROJECT_SOURCE) throw new Error('invalid_project_source');
+      const base = typeof defaultName === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(defaultName) ? defaultName : 'app';
+      const chosen = await ports.saveFile({ title: 'NH App source', defaultName: `${base}${NHAPP_SOURCE_EXT}`, extensions: ['nhapp'] });
+      if (!chosen) return null;
+      const path = extname(chosen).toLowerCase() === NHAPP_SOURCE_EXT ? chosen : `${chosen}${NHAPP_SOURCE_EXT}`;
+      await writeAtomic(path, source);
+      await writeLink(id, path);
+      return basename(path);
     },
     async exportFiles(appId, files) {
       const id = appIdArg(appId);

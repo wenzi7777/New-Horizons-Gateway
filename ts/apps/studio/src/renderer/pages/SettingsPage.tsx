@@ -156,13 +156,21 @@ function GeneralSection({ st }: { st: ST }) {
         </div>
         <Field label={t('language')}>
           {(id) => (
-            <Select id={id} value={settings.locale} onChange={(e) => void updateSettings({ locale: e.target.value as LocaleSetting })}>
+            <ChoiceSegment<LocaleSetting>
+              label={t('language')}
+              value={settings.locale}
+              options={LOCALE_SETTINGS.map((value) => ({ value, label: value === 'system' ? `${t('languageSystem')} (${LANGUAGE_NAMES[locale]})` : LANGUAGE_NAMES[value] }))}
+              onChange={(next) => void updateSettings({ locale: next })}
+              classic={
+                <Select id={id} value={settings.locale} onChange={(e) => void updateSettings({ locale: e.target.value as LocaleSetting })}>
               {LOCALE_SETTINGS.map((value) => (
                 <option key={value} value={value}>
                   {value === 'system' ? `${t('languageSystem')} (${LANGUAGE_NAMES[locale]})` : LANGUAGE_NAMES[value]}
                 </option>
               ))}
             </Select>
+              }
+            />
           )}
         </Field>
       </Card>

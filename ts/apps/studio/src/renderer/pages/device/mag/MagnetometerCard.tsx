@@ -11,6 +11,7 @@ import { Compass } from 'lucide-react';
 import { calibrationDue, MAG_CAL_INTERVAL_CHOICES, magnetometerHint, type MagCalibrationStatus } from '@nhgw/host';
 
 import { Card, Field, Notice, Select, Toggle, useConfirm } from '../../../components/ui';
+import { ChoiceSegment } from '../../../components/callout/ChoiceSegment';
 import { magClearCalibrationCommand, magCommand } from '../../../lib/commands';
 import { useStudio } from '../../../state/studio';
 import { MagCalibrationWizard, magModeLabel, type MagSend } from './MagCalibrationWizard';
@@ -175,7 +176,17 @@ export function MagnetometerCard({
             </Field>
             <Field label={m('magCalInterval')}>
               {(id) => (
-                <Select id={id} value={intervalDraft} disabled={disabled || running} onChange={(event) => setIntervalDraft(event.target.value)}>
+                <ChoiceSegment<string>
+                  label={m('magCalInterval')}
+                  value={intervalDraft}
+                  disabled={disabled || running}
+                  options={[
+                    ...MAG_CAL_INTERVAL_CHOICES.map((days) => ({ value: String(days), label: days === 0 ? m('magCalIntervalNever') : m('magCalIntervalDays', { n: days }) })),
+                    ...(!MAG_CAL_INTERVAL_CHOICES.includes(intervalDays as (typeof MAG_CAL_INTERVAL_CHOICES)[number]) ? [{ value: String(intervalDays), label: m('magCalIntervalDays', { n: intervalDays }) }] : []),
+                  ]}
+                  onChange={setIntervalDraft}
+                  classic={
+                    <Select id={id} value={intervalDraft} disabled={disabled || running} onChange={(event) => setIntervalDraft(event.target.value)}>
                   {MAG_CAL_INTERVAL_CHOICES.map((days) => (
                     <option key={days} value={String(days)}>{days === 0 ? m('magCalIntervalNever') : m('magCalIntervalDays', { n: days })}</option>
                   ))}
@@ -183,6 +194,8 @@ export function MagnetometerCard({
                     <option value={String(intervalDays)}>{m('magCalIntervalDays', { n: intervalDays })}</option>
                   ) : null}
                 </Select>
+                  }
+                />
               )}
             </Field>
           </div>

@@ -77,7 +77,26 @@ export interface StudioProject {
   /** Set when the project was opened from the App Library. */
   origin?: { appId: string; version: string; packageSha256?: string };
   updatedAt: number;
+  /**
+   * The .nhapp file the project is linked to (its name only; the path stays in
+   * the main process): every save is written back to it. Set by the main
+   * process (linkProjectFile / saveSourceAs), never taken from the renderer.
+   */
+  file?: string;
 }
+
+/** The extension of an app's source as one file (app.ts / readout.json / panel.json text). */
+export const NHAPP_SOURCE_EXT = '.nhapp';
+
+/**
+ * A file the OS handed to NH Studio (double-click, Open With, dropped on the
+ * Dock icon), as takeOpenedFiles returns it. `link` is an opaque token for
+ * linkProjectFile; `projectId` names a project already linked to that file.
+ */
+export type OpenedFile =
+  | { type: 'source'; name: string; text: string; link: string; projectId?: string }
+  | { type: 'package'; name: string; pkg: AppPackage }
+  | { type: 'error'; name: string; error: string };
 
 /** A file App Studio exports (source, app.nha, meta.json, README.md). */
 export interface ExportFile {
@@ -104,8 +123,14 @@ export interface AppsAreaApi {
   listProjects(): Promise<StudioProject[]>;
   saveProject(project: StudioProject): Promise<void>;
   deleteProject(projectId: string): Promise<void>;
-  /** Open dialog for an app.ts / .json source; null when cancelled. */
-  openSourceFile(): Promise<{ name: string; text: string } | null>;
+  /** Open dialog for a .nhapp / app.ts / .json source; null when cancelled. A .nhapp comes with a link token. */
+  openSourceFile(): Promise<{ name: string; text: string; link?: string } | null>;
+  /** Files the OS asked Studio to open since the last call (then forgotten). */
+  takeOpenedFiles(): Promise<OpenedFile[]>;
+  /** Links a project to the .nhapp behind a link token: saves are written back to it. Resolves with the file's name. */
+  linkProjectFile(projectId: string, link: string): Promise<string>;
+  /** Save dialog for a .nhapp; writes the source there and links the project to it. Resolves with the file's name or null. */
+  saveSourceAs(projectId: string, source: string, defaultName: string): Promise<string | null>;
   /** Folder picker, then writes the files into <folder>/<appId>/. Resolves with that folder or null. */
   exportFiles(appId: string, files: ExportFile[]): Promise<string | null>;
   /** Show the project's folder in Finder / Explorer. */
@@ -114,5 +139,7 @@ export interface AppsAreaApi {
   projectsFolder(): Promise<string>;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type
-export interface AppsAreaEvents {}
+export interface AppsAreaEvents {
+  /** The OS handed Studio a .nhapp / .nha: call takeOpenedFiles. */
+  opened: undefined;
+}

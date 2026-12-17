@@ -13,7 +13,8 @@ import { isValidServerUrl } from '../lib/format';
 import { useStudio } from '../state/studio';
 import { AnimatedBrandMark } from './BrandArt';
 import { useWiredT } from './wired/useWired';
-import { Field, Notice, Segmented, TextInput } from './ui';
+import { ChoiceSegment } from './callout/ChoiceSegment';
+import { Field, Notice, TextInput } from './ui';
 
 const STEPS = ['server', 'account', 'sync', 'devices', 'wired'] as const;
 type Step = (typeof STEPS)[number];
@@ -91,7 +92,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
           <section className="onboarding-body">
             <h3>{t('onbServerTitle')}</h3>
             <p>{t('onbServerCopy')}</p>
-            <Segmented<ServerTarget>
+            <ChoiceSegment<ServerTarget>
               label={t('onbServerTitle')}
               value={target}
               options={[
@@ -151,7 +152,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
           <section className="onboarding-body">
             <h3>{t('onbSyncTitle')}</h3>
             <p>{t('onbSyncCopy')}</p>
-            <Segmented
+            <ChoiceSegment
               label={t('onbSyncTitle')}
               value={settings?.syncPolicy ?? 'manual'}
               options={[

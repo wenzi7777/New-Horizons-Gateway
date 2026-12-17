@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { apps } from '@nhgw/host';
 
-import { appsHandlers, folderStore, type AppsAreaPorts } from '../../src/main/areas/apps';
+import { appsHandlers, folderStore, isOpenableAppFile, OpenedFileQueue, type AppsAreaPorts } from '../../src/main/areas/apps';
 import { AreaRegistry } from '../../src/main/areas/registry';
 import type { StudioProject } from '../../src/shared/areas/apps';
 import type { StudioController } from '../../src/main/studioController';
@@ -29,6 +29,9 @@ let routes: Map<string, { status: number; body: Uint8Array; headers?: Record<str
 let opened: string | null;
 let folder: string | null;
 let revealed: string[];
+let saveTo: string | null;
+let queue: OpenedFileQueue;
+let emitted: string[];
 
 function handlers() {
   const ports: Partial<AppsAreaPorts> = {
@@ -40,12 +43,13 @@ function handlers() {
     },
     openFile: async () => opened,
     chooseFolder: async () => folder,
+    saveFile: async () => saveTo,
     reveal: async (path) => {
       revealed.push(path);
     },
   };
   const controller = { settings: () => ({ dataFolder }) } as unknown as StudioController;
-  return appsHandlers({ controller, userDataDir: join(dir, 'userData') }, { ports, indexUrl: `${BASE}/index.json` }) as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>;
+  return appsHandlers({ controller, userDataDir: join(dir, 'userData'), emit: (event) => emitted.push(event) }, { ports, indexUrl: `${BASE}/index.json`, opened: queue }) as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>;
 }
 
 beforeEach(() => {
@@ -54,6 +58,9 @@ beforeEach(() => {
   opened = null;
   folder = null;
   revealed = [];
+  saveTo = null;
+  queue = new OpenedFileQueue();
+  emitted = [];
   const encode = (text: string) => new TextEncoder().encode(text);
   routes = new Map([
     [`${BASE}/index.json`, { status: 200, body: encode(JSON.stringify({ apps: [{ id: 'demo', version: '1.0.0', icon_url: `${BASE}/apps/demo/icon.svg`, package: { url: `${BASE}/dist/demo/demo-1.0.0.nha`, sha256: PKG_SHA, size: PKG_BYTES.length } }] })) }],
@@ -130,6 +137,9 @@ describe('dialogs', () => {
     opened = join(dir, 'tilt.ts');
     writeFileSync(opened, 'export const manifest = { id: "tilt" };');
     expect(await h.openSourceFile!()).toEqual({ name: 'tilt.ts', text: 'export const manifest = { id: "tilt" };' });
+    opened = join(dir, 'tilt.nhapp');
+    writeFileSync(opened, 'src');
+    expect(await h.openSourceFile!()).toMatchObject({ name: 'tilt.nhapp', text: 'src', link: expect.any(String) });
   });
 
   it('exports only the App Library file names into <folder>/<appId>/', async () => {
@@ -197,5 +207,74 @@ describe('library', () => {
     registry.add({ area: 'apps', register: (context) => appsHandlers(context, { ports: { openFile: async () => null } }) });
     await expect(registry.call({} as never, 'apps', 'openSourceFile', [])).resolves.toBeNull();
     await expect(registry.call({} as never, 'apps', 'constructor', [])).rejects.toThrow('unknown_method');
+  });
+});
+
+describe('files the OS opens (.nhapp / .nha)', () => {
+  it('queues only .nhapp and .nha, once each, and tells the window', async () => {
+    const h = handlers();
+    expect(isOpenableAppFile('/a/b.NHAPP')).toBe(true);
+    expect(isOpenableAppFile('/a/b.nha')).toBe(true);
+    expect(queue.push('.')).toBe(false);
+    expect(queue.push(join(dir, 'app.ts'))).toBe(false);
+    const source = join(dir, 'tilt.nhapp');
+    writeFileSync(source, 'export const manifest = { id: "tilt" };');
+    expect(queue.push(source)).toBe(true);
+    expect(queue.push(source)).toBe(true);
+    expect(emitted).toEqual(['opened', 'opened']);
+    const files = (await h.takeOpenedFiles!()) as { type: string; name: string; text: string; link: string }[];
+    expect(files).toHaveLength(1);
+    expect(files[0]).toMatchObject({ type: 'source', name: 'tilt.nhapp', text: 'export const manifest = { id: "tilt" };', link: expect.any(String) });
+    expect(await h.takeOpenedFiles!()).toEqual([]);
+  });
+
+  it('validates a package, and reports files it cannot open', async () => {
+    const h = handlers();
+    const pkg = join(dir, 'demo.nha');
+    writeFileSync(pkg, PKG_BYTES);
+    const bad = join(dir, 'bad.nha');
+    writeFileSync(bad, '{"nhapp":1}');
+    queue.push(pkg);
+    queue.push(bad);
+    queue.push(join(dir, 'missing.nhapp'));
+    const files = (await h.takeOpenedFiles!()) as unknown[];
+    expect(files[0]).toMatchObject({ type: 'package', name: 'demo.nha', pkg: { id: 'demo', sha256: PKG_SHA } });
+    expect(files[1]).toEqual({ type: 'error', name: 'bad.nha', error: 'missing_manifest' });
+    expect(files[2]).toEqual({ type: 'error', name: 'missing.nhapp', error: 'file_not_found' });
+  });
+
+  it('writes a linked project back to its .nhapp, and finds it again on the next open', async () => {
+    const h = handlers();
+    const source = join(dir, 'tilt.nhapp');
+    writeFileSync(source, 'one');
+    queue.push(source);
+    const [file] = (await h.takeOpenedFiles!()) as { link: string; projectId?: string }[];
+    expect(file!.projectId).toBeUndefined();
+    expect(await h.linkProjectFile!('p1', file!.link)).toBe('tilt.nhapp');
+    await h.saveProject!(project({ source: 'one' }));
+    await h.saveProject!(project({ source: 'two' }));
+    expect(readFileSync(source, 'utf8')).toBe('two');
+    expect(((await h.listProjects!()) as StudioProject[])[0]).toMatchObject({ id: 'p1', file: 'tilt.nhapp' });
+    // The renderer cannot point a project at a file of its choosing.
+    await h.saveProject!({ ...project({ id: 'p2', source: 'x' }), file: '/etc/hosts' });
+    expect(existsSync(join(dataFolder, 'apps', 'p2', 'file.json'))).toBe(false);
+    await expect(h.linkProjectFile!('p2', 'made-up')).rejects.toThrow('invalid_link');
+    await expect(h.linkProjectFile!('../x', file!.link)).rejects.toThrow('invalid_project_id');
+    queue.push(source);
+    expect(((await h.takeOpenedFiles!()) as { projectId?: string }[])[0]).toMatchObject({ projectId: 'p1', text: 'two' });
+    // Deleting the project leaves the file alone.
+    await h.deleteProject!('p1');
+    expect(readFileSync(source, 'utf8')).toBe('two');
+  });
+
+  it('saves a project as a .nhapp and links it', async () => {
+    const h = handlers();
+    expect(await h.saveSourceAs!('p1', 'src', 'tilt')).toBeNull();
+    saveTo = join(dir, 'chosen');
+    expect(await h.saveSourceAs!('p1', 'src', 'tilt')).toBe('chosen.nhapp');
+    expect(readFileSync(join(dir, 'chosen.nhapp'), 'utf8')).toBe('src');
+    await h.saveProject!(project({ source: 'edited' }));
+    expect(readFileSync(join(dir, 'chosen.nhapp'), 'utf8')).toBe('edited');
+    await expect(h.saveSourceAs!('p1', 7, 'tilt')).rejects.toThrow('invalid_project_source');
   });
 });
