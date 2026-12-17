@@ -11,7 +11,7 @@ import { basename, dirname, extname, join, resolve, sep } from 'node:path';
 
 import { apps } from '@nhgw/host';
 
-import { SOURCE_EXT, type AppCatalog, type AppCatalogEntry, type AppKind, type AppPackage, type AppSource, type AppsAreaApi, type ExportFile, type OpenedFile, type StudioProject } from '../../shared/areas/apps';
+import { SOURCE_EXT, type IdeRun, type AppCatalog, type AppCatalogEntry, type AppKind, type AppPackage, type AppSource, type AppsAreaApi, type ExportFile, type OpenedFile, type StudioProject } from '../../shared/areas/apps';
 import type { AreaContext, AreaHandlers, AreaModule } from './registry';
 
 export interface AppsAreaPorts {
@@ -73,6 +73,61 @@ export class OpenedFileQueue {
 }
 
 export const openedFiles = new OpenedFileQueue();
+
+const MAX_IDE_RUNS = 32;
+
+function ideText(value: unknown, field: string, max: number): string {
+  if (typeof value !== 'string' || !value || value.length > max) throw new Error(`invalid_${field}`);
+  return value;
+}
+
+/**
+ * Apps NH IDE started on devices and has not stopped, one per device and app.
+ * The renderer reports them; main.ts asks about them on quit. In memory: a
+ * run left going is still on the device after Studio quits, by choice.
+ */
+export class IdeRunList {
+  private runs: IdeRun[] = [];
+
+  list(): IdeRun[] {
+    return this.runs.map((run) => ({ ...run }));
+  }
+
+  add(value: unknown): void {
+    const raw = (value ?? {}) as Record<string, unknown>;
+    const run: IdeRun = { uid: ideText(raw.uid, 'uid', 128), appId: ideText(raw.appId, 'app_id', 64), device: typeof raw.device === 'string' ? raw.device.slice(0, 128) : '' };
+    this.runs = [...this.runs.filter((item) => !(item.uid === run.uid && item.appId === run.appId)), run].slice(-MAX_IDE_RUNS);
+  }
+
+  remove(uid: unknown, appId: unknown): void {
+    this.runs = this.runs.filter((item) => !(item.uid === uid && item.appId === appId));
+  }
+
+  clear(): void {
+    this.runs = [];
+  }
+}
+
+export const ideRuns = new IdeRunList();
+
+type IdeSend = (uid: string, payload: Record<string, unknown>) => Promise<{ ok: boolean; message: string }>;
+
+/**
+ * Stops one run as NH IDE's Stop does: app_deactivate in maintenance mode,
+ * entered (and left) only when the device was not in it already.
+ */
+export async function deactivateIdeRun(send: IdeSend, run: Pick<IdeRun, 'uid' | 'appId'>, alreadyInMaintenance: boolean): Promise<void> {
+  if (!alreadyInMaintenance) {
+    const entering = await send(run.uid, { command: 'enter_maintenance', reason: 'apps' });
+    if (!entering.ok) throw new Error(entering.message || 'maintenance_refused');
+  }
+  try {
+    const stopped = await send(run.uid, { command: 'app_deactivate', id: run.appId });
+    if (!stopped.ok && !/not_active|already/.test(stopped.message)) throw new Error(stopped.message || 'device_error');
+  } finally {
+    if (!alreadyInMaintenance) await send(run.uid, { command: 'exit_maintenance' }).catch(() => undefined);
+  }
+}
 
 /** A project's source on disk, whatever its kind. */
 export const PROJECT_SOURCE = 'app.nhs';
@@ -502,6 +557,15 @@ export function appsHandlers(context: Pick<AreaContext, 'controller' | 'userData
     },
     async projectsFolder() {
       return projectsRoot();
+    },
+    async ideRuns() {
+      return ideRuns.list();
+    },
+    async addIdeRun(run) {
+      ideRuns.add(run);
+    },
+    async removeIdeRun(uid, appId) {
+      ideRuns.remove(uid, appId);
     },
   };
   return api as unknown as AreaHandlers;

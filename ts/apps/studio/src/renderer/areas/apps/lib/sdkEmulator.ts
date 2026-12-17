@@ -18,19 +18,71 @@ export function emulatorSimulator(pkg: Record<string, any>): Simulator {
 
 /**
  * A Studio live frame as a simulator frame, or null if it carries no
- * pressures. Studio's live stream has no frame_seq or IMU samples, so the
- * emulator numbers frames itself and imu()/mag() read nothing.
+ * pressures. Studio's live stream has no frame_seq, so the emulator numbers
+ * frames itself. The IMU and magnetometer samples streamed with the frame are
+ * what imu() and mag() read on the device: acceleration (g) then rotation
+ * (deg/s), and the field (µT). A frame without them leaves those reads at
+ * their last value.
  */
-export function frameFromLiveFrame(entry: Pick<LiveFrame, "values" | "rows" | "cols" | "timestampMs">, fallbackSeq: number): Frame | null {
+export function frameFromLiveFrame(
+  entry: Pick<LiveFrame, "values" | "rows" | "cols" | "timestampMs" | "acc" | "gyro" | "mag">,
+  fallbackSeq: number,
+): Frame | null {
   if (!Array.isArray(entry.values) || entry.values.length === 0) return null;
   const fits = entry.rows * entry.cols === entry.values.length;
-  return {
+  const frame: Frame = {
     seq: fallbackSeq,
     timestampMs: Math.trunc(Number(entry.timestampMs) || Date.now()),
     values: Float32Array.from(entry.values, (v) => Number(v) || 0),
     rows: fits ? entry.rows : 1,
     cols: fits ? entry.cols : entry.values.length,
   };
+  const { acc, gyro, mag } = entry;
+  if (Array.isArray(acc) && acc.length >= 3 && Array.isArray(gyro) && gyro.length >= 3) {
+    frame.imu = Float32Array.from([...acc.slice(0, 3), ...gyro.slice(0, 3)], (v) => Number(v) || 0);
+  }
+  if (Array.isArray(mag) && mag.length >= 3) {
+    frame.mag = Float32Array.from(mag.slice(0, 3), (v) => Number(v) || 0);
+  }
+  return frame;
+}
+
+/** The motion sensors a package reads (its read_imu / read_mag capabilities). */
+export function sensorsRead(pkg: Record<string, any> | null | undefined): { imu: boolean; mag: boolean } {
+  const caps: unknown = pkg?.manifest?.capabilities;
+  const list = Array.isArray(caps) ? caps : [];
+  return { imu: list.includes("read_imu"), mag: list.includes("read_mag") };
+}
+
+/** Frames in a row without a sample before the emulator says the stream lacks it (~1 s of live frames). */
+export const MISSING_SENSOR_FRAMES = 30;
+
+/**
+ * Notices a live stream that carries no IMU or magnetometer samples while the
+ * app reads them (the device's IMU output is off, or the board has none), so
+ * the emulator can say why imu()/mag() stay at zero instead of looking idle.
+ */
+export class SensorPresence {
+  private withoutImu = 0;
+  private withoutMag = 0;
+
+  observe(frame: Pick<Frame, "imu" | "mag">) {
+    this.withoutImu = frame.imu ? 0 : this.withoutImu + 1;
+    this.withoutMag = frame.mag ? 0 : this.withoutMag + 1;
+  }
+
+  /** The sensors `reads` asks for that the last MISSING_SENSOR_FRAMES frames all lacked. */
+  missing(reads: { imu: boolean; mag: boolean }): ("imu" | "mag")[] {
+    const out: ("imu" | "mag")[] = [];
+    if (reads.imu && this.withoutImu >= MISSING_SENSOR_FRAMES) out.push("imu");
+    if (reads.mag && this.withoutMag >= MISSING_SENSOR_FRAMES) out.push("mag");
+    return out;
+  }
+
+  reset() {
+    this.withoutImu = 0;
+    this.withoutMag = 0;
+  }
 }
 
 /**

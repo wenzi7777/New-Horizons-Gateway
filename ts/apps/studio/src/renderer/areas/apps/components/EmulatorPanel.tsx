@@ -10,7 +10,7 @@ import { CirclePlay, MousePointerClick, RotateCcw } from 'lucide-react';
 import { Heatmap } from '../../../components/Heatmap';
 import { useStudio } from '../../../state/studio';
 import { PRESSURE_FULL_SCALE, type Analysis, type SimEvent, type Simulator } from '../sdk/lib/index.mjs';
-import { SYNTH_FPS, SyntheticFeed, emulatorSimulator, frameFromLiveFrame, linesForEvents } from '../lib/sdkEmulator';
+import { SYNTH_FPS, SensorPresence, SyntheticFeed, emulatorSimulator, frameFromLiveFrame, linesForEvents, sensorsRead } from '../lib/sdkEmulator';
 import { BOARDS, SYNTH_PATTERNS, VIRTUAL_TARGET_KEY, boardById, clampShape, type MatrixTarget, type SynthPattern, type VirtualDevice } from '../lib/sdkProject';
 import { useAppsT } from '../strings';
 import { LedDot, OledPanel, StripPixels } from './IndicatorViews';
@@ -41,6 +41,8 @@ export function EmulatorPanel({ analysis, source, target, targets, virtual, onVi
   const [events, setEvents] = useState<SimEvent[]>([]);
   const [shown, setShown] = useState<Shown | null>(null);
   const [epoch, setEpoch] = useState(0);
+  /** Sensors the app reads that the device's live frames have stopped carrying. */
+  const [missingSensors, setMissingSensors] = useState<('imu' | 'mag')[]>([]);
   const simRef = useRef<Simulator | null>(null);
   const feedRef = useRef<SyntheticFeed | null>(null);
   const isVirtual = target.key === VIRTUAL_TARGET_KEY;
@@ -115,12 +117,24 @@ export function EmulatorPanel({ analysis, source, target, targets, virtual, onVi
   }, [isVirtual, running, pkgKey, epoch]);
 
   // A real device: its live frames (Studio sends ~30 a second; the simulator sees those, not every scanned frame).
+  const reads = useMemo(() => sensorsRead(pkg), [pkgKey]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
+    setMissingSensors([]);
     if (isVirtual || !deviceUid || !running || !pkg) return undefined;
     let seq = 0;
+    const presence = new SensorPresence();
+    let reported = '';
     return api.subscribeLive(deviceUid, (live) => {
       const frame = frameFromLiveFrame(live, seq++);
-      if (frame) stepFrame(frame);
+      if (frame) {
+        presence.observe(frame);
+        const missing = presence.missing(reads);
+        if (missing.join() !== reported) {
+          reported = missing.join();
+          setMissingSensors(missing);
+        }
+        stepFrame(frame);
+      }
       flush(performance.now());
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -201,6 +215,9 @@ export function EmulatorPanel({ analysis, source, target, targets, virtual, onVi
       </section>
 
       {!pkg ? <p className="notice warning">{t('appsEmuNeedsBuild')}</p> : null}
+      {pkg && isVirtual && (reads.imu || reads.mag) ? <p className="notice warning">{t('appsEmuVirtualNoMotion')}</p> : null}
+      {pkg && !isVirtual && missingSensors.includes('imu') ? <p className="notice warning">{t('appsEmuNoImu')}</p> : null}
+      {pkg && !isVirtual && missingSensors.includes('mag') ? <p className="notice warning">{t('appsEmuNoMag')}</p> : null}
 
       <div className="sdk-export">
         <button type="button" className="button" onClick={() => setRunning((value) => !value)} aria-pressed={running}>

@@ -165,3 +165,55 @@ test("a generated frame runs through the simulator", async () => {
   for (let t = 0; t < 2000; t += period) sim.step(feed.frame(t));
   assert.ok(sim.events.some((event) => event.event === "pressed"));
 });
+
+test("a live frame's IMU and magnetometer samples reach the simulator", async () => {
+  const { emu } = await modules;
+  const frame = emu.frameFromLiveFrame({ values: [1, 2], rows: 1, cols: 2, timestampMs: 5, acc: [0, 0, 1], gyro: [1, 2, 3], mag: [10, 20, 30] }, 7);
+  assert.deepEqual(Array.from(frame.imu), [0, 0, 1, 1, 2, 3]);
+  assert.deepEqual(Array.from(frame.mag), [10, 20, 30]);
+  // Acceleration without rotation is not a whole IMU sample.
+  const accOnly = emu.frameFromLiveFrame({ values: [1], rows: 1, cols: 1, timestampMs: 0, acc: [0, 0, 1] }, 0);
+  assert.equal(accOnly.imu, undefined);
+  assert.equal(accOnly.mag, undefined);
+});
+
+test("an IMU app counts steps from live frames that carry acceleration", async () => {
+  const { emu } = await modules;
+  const pkg = await compile(`
+const smooth = new Mean(4);
+const peak = new Threshold(1.3, 0.2);
+const steps = new Counter();
+on("frame", () => {
+  peak.update(smooth.update(imu.accMag));
+  steps.update(peak.rose, false);
+  if (peak.rose) emit("step", steps.value);
+});
+`);
+  assert.deepEqual(emu.sensorsRead(pkg), { imu: true, mag: false });
+  const sim = emu.emulatorSimulator(pkg);
+  let seq = 0;
+  const az = [];
+  for (let step = 0; step < 3; step += 1) az.push(1, 1, 1, 1, 1, 1, 1.8, 1.8, 1.8, 1.8, 1.8, 1.8);
+  az.push(1, 1, 1, 1, 1, 1);
+  for (const g of az) {
+    sim.step(emu.frameFromLiveFrame({ values: [0], rows: 1, cols: 1, timestampMs: seq * 33, acc: [0, 0, g], gyro: [0, 0, 0] }, seq++));
+  }
+  assert.equal(sim.events.filter((event) => event.event === "step").length, 3);
+  // Without IMU samples the same app never fires.
+  const idle = emu.emulatorSimulator(pkg);
+  for (let i = 0; i < az.length; i += 1) idle.step(emu.frameFromLiveFrame({ values: [0], rows: 1, cols: 1, timestampMs: i * 33 }, i));
+  assert.equal(idle.events.length, 0);
+});
+
+test("a stream without IMU samples is reported only for apps that read it", async () => {
+  const { emu } = await modules;
+  const presence = new emu.SensorPresence();
+  for (let i = 0; i < emu.MISSING_SENSOR_FRAMES - 1; i += 1) presence.observe({});
+  assert.deepEqual(presence.missing({ imu: true, mag: true }), []);
+  presence.observe({ imu: [0, 0, 1, 0, 0, 0] });
+  for (let i = 0; i < emu.MISSING_SENSOR_FRAMES; i += 1) presence.observe({ imu: [0, 0, 1, 0, 0, 0] });
+  assert.deepEqual(presence.missing({ imu: true, mag: true }), ["mag"]);
+  assert.deepEqual(presence.missing({ imu: true, mag: false }), []);
+  presence.observe({});
+  assert.deepEqual(presence.missing({ imu: true, mag: false }), []);
+});

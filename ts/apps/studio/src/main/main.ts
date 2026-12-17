@@ -31,7 +31,7 @@ import { dark, light, resolveTheme } from '@nhgw/ui-tokens';
 
 import type { SplashPrompt } from '../shared/areas/app';
 import { AREA_MODULES, AreaRegistry } from './areas';
-import { openedFiles } from './areas/apps';
+import { deactivateIdeRun, ideRuns, openedFiles } from './areas/apps';
 import { syncArea } from './areas/sync';
 import { appService, configureAppArea } from './areas/app';
 import { QuitRequested, StartupSequence, waitFor, type StepBody, type StepResult } from './app/startup';
@@ -129,6 +129,49 @@ function main(): void {
     return choice === 1;
   };
 
+  /** Set when the operator chose to stop NH IDE's runs on quit; shutdown() does it. */
+  let stopIdeRunsOnQuit = false;
+
+  /**
+   * Apps NH IDE started on devices keep running there after Studio quits
+   * (and after the device restarts). Ask: stop them, leave them, or stay.
+   */
+  const confirmIdeRuns = (window: BrowserWindow | null): boolean => {
+    const runs = ideRuns.list();
+    if (runs.length === 0) return true;
+    const names = runs.map((run) => `${run.appId} on ${run.device || run.uid}`).join('\n');
+    const options = {
+      type: 'warning' as const,
+      buttons: ['Cancel', 'Stop and Quit', 'Leave Running and Quit'],
+      defaultId: 1,
+      cancelId: 0,
+      message: runs.length === 1 ? 'An app from NH IDE is still running on a device.' : `${runs.length} apps from NH IDE are still running on devices.`,
+      detail: `${names}\n\nLeft running, an app keeps running on the device after ${PRODUCT_NAME} quits, and again after the device restarts, until it is stopped.`,
+    };
+    const choice = window ? dialog.showMessageBoxSync(window, options) : dialog.showMessageBoxSync(options);
+    if (choice === 0) return false;
+    stopIdeRunsOnQuit = choice === 1;
+    return true;
+  };
+
+  /** app_deactivate for every run, when the operator asked; failures are only logged (the device may be gone). */
+  const stopIdeRuns = async () => {
+    if (!stopIdeRunsOnQuit || !controller) return;
+    const host = controller.host;
+    const devices = controller.snapshot().devices;
+    await Promise.all(
+      ideRuns.list().map(async (run) => {
+        const mode = devices.find((device) => device.uid === run.uid)?.mode ?? '';
+        try {
+          await deactivateIdeRun((uid, payload) => host.sendCommand(uid, payload), run, /maintenance/i.test(mode));
+        } catch (error) {
+          logger?.warn(`quit: app_deactivate ${run.appId} on ${run.uid}: ${error instanceof Error ? error.message : String(error)}`);
+        }
+      }),
+    );
+    ideRuns.clear();
+  };
+
   const createWindow = (): BrowserWindow => {
     const window = new BrowserWindow({
       width: 1280,
@@ -158,7 +201,7 @@ function main(): void {
     window.on('close', (event) => {
       // Keeping running in the background (macOS default): closing never quits, nothing to ask.
       if (keepInBackground() || quitConfirmed || BrowserWindow.getAllWindows().length > 1) return;
-      if (!confirmStopRecording(window)) event.preventDefault();
+      if (!confirmStopRecording(window) || !confirmIdeRuns(window)) event.preventDefault();
       else quitConfirmed = true;
     });
     window.on('closed', () => {
@@ -314,7 +357,9 @@ function main(): void {
   };
 
   const shutdown = async () => {
-    const stop = (areas?.dispose() ?? Promise.resolve()).then(() => controller?.stop());
+    const stop = stopIdeRuns()
+      .then(() => areas?.dispose())
+      .then(() => controller?.stop());
     await Promise.race([stop, new Promise((resolve) => setTimeout(resolve, SHUTDOWN_TIMEOUT_MS))]).catch((error: unknown) => {
       logger?.error(`shutdown: ${error instanceof Error ? error.message : String(error)}`);
     });
@@ -350,7 +395,7 @@ function main(): void {
   app.on('before-quit', (event) => {
     if (stopped) return;
     event.preventDefault();
-    if (!quitConfirmed && !confirmStopRecording(mainWindow)) return;
+    if (!quitConfirmed && (!confirmStopRecording(mainWindow) || !confirmIdeRuns(mainWindow))) return;
     quitConfirmed = true;
     if (shuttingDown) return;
     shuttingDown = true;

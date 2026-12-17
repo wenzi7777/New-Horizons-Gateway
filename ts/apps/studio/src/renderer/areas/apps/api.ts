@@ -30,6 +30,9 @@ export function appsApi(api: StudioApi): AppsClient {
     exportFiles: call('exportFiles'),
     revealProject: call('revealProject'),
     projectsFolder: call('projectsFolder'),
+    ideRuns: call('ideRuns'),
+    addIdeRun: call('addIdeRun'),
+    removeIdeRun: call('removeIdeRun'),
     on: (event, listener) => api.onAreaEvent('apps', event, listener as (payload: unknown) => void),
   };
 }

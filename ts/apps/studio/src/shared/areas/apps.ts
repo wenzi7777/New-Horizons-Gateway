@@ -104,6 +104,14 @@ export interface ExportFile {
   content: string | Uint8Array;
 }
 
+/** An app NH IDE started on a device (Run) and has not stopped. */
+export interface IdeRun {
+  uid: string;
+  appId: string;
+  /** The device's name when the run started, for the quit dialog. */
+  device: string;
+}
+
 export interface AppsAreaApi {
   /** The catalog (cached for 15 min, ETag-revalidated; stale copy when offline). */
   libraryIndex(refresh?: boolean): Promise<AppCatalog>;
@@ -137,6 +145,14 @@ export interface AppsAreaApi {
   revealProject(projectId: string): Promise<void>;
   /** Where projects are kept (<dataFolder>/apps). */
   projectsFolder(): Promise<string>;
+
+  /**
+   * NH IDE's runs, kept by the main process so they outlive a project switch,
+   * the page and the window; quitting asks whether to stop them.
+   */
+  ideRuns(): Promise<IdeRun[]>;
+  addIdeRun(run: IdeRun): Promise<void>;
+  removeIdeRun(uid: string, appId: string): Promise<void>;
 }
 
 export interface AppsAreaEvents {

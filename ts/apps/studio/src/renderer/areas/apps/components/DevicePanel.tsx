@@ -7,6 +7,12 @@
 // live (the host's app-event channel, never throttled; gaps filled from
 // app_events {since_seq}), its named values (app_list {outputs:<id>}) and
 // what it draws (app_view), polled about once a second. Stop = app_deactivate.
+//
+// The app stays installed and active on the device until it is stopped, so a
+// run is reported to the main process (apps area ideRuns): it outlives this
+// panel (another project, another page, a closed window), the panel takes it
+// back up when it shows this app again (if the device says it still runs),
+// and quitting Studio asks whether to stop it.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Bug, Play, Settings2, Square, Trash2 } from 'lucide-react';
 
@@ -105,6 +111,41 @@ export function DevicePanel({ analysis, source, filename, cellCount, onRevealLin
   }, [faultLine, onMarkLines]);
   useEffect(() => () => onMarkLines(new Set()), [onMarkLines]);
 
+  // --- a run left going: taken back up when this app's panel shows again ---
+  const sessionRef = useRef(session);
+  sessionRef.current = session;
+  useEffect(() => {
+    if (!appId || analysis.kind !== 'flow') return undefined;
+    let alive = true;
+    void (async () => {
+      const run = (await client.ideRuns().catch(() => [])).find((item) => item.appId === appId);
+      if (!alive || !run || sessionRef.current) return;
+      const queue = commandRunner(api.sendCommand.bind(api), run.uid);
+      const listed = (await queue({ command: 'app_list' }).catch(() => null))?.result ?? null;
+      if (!alive || sessionRef.current) return;
+      if (!listed || resultFailure(listed)) return; // offline or busy: ask again next time
+      const active = parseAppList(listed).some((app) => app.name === appId || app.packageId === appId);
+      if (!active) {
+        void client.removeIdeRun(run.uid, appId).catch(() => undefined);
+        return;
+      }
+      let build: Build = { appId, lines: [], symbols: [], source };
+      try {
+        const compiled = compileSource(source, { cellCount });
+        build = { appId, lines: compiled.debug.lines, symbols: compiled.package.symbols, source };
+      } catch {
+        // The source no longer compiles: still the run, without a line map.
+      }
+      setSession({ ...build, uid: run.uid });
+      setRunning(true);
+    })();
+    return () => {
+      alive = false;
+    };
+    // Once per app shown; source and cellCount are read as they are then.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [api, client, appId, analysis.kind]);
+
   // --- console: the stream's events for this app, gaps filled from the device ---
   const runnerRef = useRef(runner);
   runnerRef.current = runner;
@@ -201,6 +242,7 @@ export function DevicePanel({ analysis, source, filename, cellCount, onRevealLin
       // A replaced package may still be active: that is the state Run wants.
       if (failure && !/already/.test(failure)) throw new Error(describe(failure));
       setRunning(true);
+      void client.addIdeRun({ uid, appId: build.appId, device: device?.displayName ?? uid }).catch(() => undefined);
     });
 
   const stop = () =>
@@ -210,6 +252,21 @@ export function DevicePanel({ analysis, source, filename, cellCount, onRevealLin
       const failure = resultFailure(deactivated.result);
       if (failure && !/not_active|already/.test(failure)) throw new Error(describe(failure));
       setRunning(false);
+      void client.removeIdeRun(session.uid, session.appId).catch(() => undefined);
+    });
+
+  /** Stop, then take the package off the device: nothing of this run is left there. */
+  const stopAndUninstall = () =>
+    act(async () => {
+      if (!session || !runner) return;
+      await withMaintenance(runner, isMaintenance(sessionDevice?.mode), 'apps', async () => {
+        const deactivated = resultFailure((await runner({ command: 'app_deactivate', id: session.appId })).result);
+        if (deactivated && !/not_active|already/.test(deactivated)) throw new Error(describe(deactivated));
+        const removed = resultFailure((await runner({ command: 'app_uninstall', id: session.appId })).result);
+        if (removed && !/unknown_package/.test(removed)) throw new Error(describe(removed));
+      });
+      void client.removeIdeRun(session.uid, session.appId).catch(() => undefined);
+      endSession();
     });
 
   const endSession = () => {
@@ -282,6 +339,12 @@ export function DevicePanel({ analysis, source, filename, cellCount, onRevealLin
             {t('ideDeviceStop')}
           </button>
         ) : null}
+        {session ? (
+          <button type="button" className="button ghost" disabled={busy || !online} onClick={() => void stopAndUninstall()}>
+            <Trash2 size={14} aria-hidden="true" />
+            {t(running ? 'ideDeviceStopUninstall' : 'ideDeviceUninstall')}
+          </button>
+        ) : null}
         <button type="button" className="button primary" disabled={busy || !analysis.ok || !selectedUid || (session !== null && !online)} onClick={() => void run()}>
           <Play size={14} aria-hidden="true" />
           {session ? t('ideDeviceRunAgain') : t('ideDeviceRun')}
@@ -298,6 +361,7 @@ export function DevicePanel({ analysis, source, filename, cellCount, onRevealLin
           <p className="sdk-hint" role="status">
             <Bug size={13} aria-hidden="true" /> {t(running ? 'ideDeviceRunning' : 'ideDeviceStopped', { app: session.appId, device: sessionDevice?.displayName ?? session.uid })}
           </p>
+          {running ? <p className="sdk-hint">{t('ideDeviceStaysNote')}</p> : null}
           {stale ? <Notice kind="warning">{t('ideDeviceStale')}</Notice> : null}
           {runtimeFault ? (
             <Notice kind="error">
