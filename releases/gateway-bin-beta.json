@@ -1,32 +1,62 @@
 {
   "version": "v2.30.1",
   "notes_url": "https://raw.githubusercontent.com/wenzi7777/New-Horizons-Studio/studio-v2.30.1/releases/notes/studio-v2.30.1.md",
-  "released_at": "2026-12-18T12:53:41.962Z",
+  "released_at": "2026-12-18T13:16:35.979Z",
   "assets": {
     "darwin-arm64": {
       "url": "https://github.com/wenzi7777/New-Horizons-Studio/releases/download/studio-v2.30.1/nh-studio-headless-darwin-arm64",
       "sha256": "7e0a43bed619614dd6ac51eb1e16c204f45c9a00a85a55d4cee56b5ea26c7b2a",
-      "size": 111916800
+      "size": 111916800,
+      "virustotal": {
+        "url": "https://www.virustotal.com/gui/file/7e0a43bed619614dd6ac51eb1e16c204f45c9a00a85a55d4cee56b5ea26c7b2a",
+        "malicious": 0,
+        "suspicious": 0,
+        "scanned_at": "2026-12-18T13:08:52.710Z"
+      }
     },
     "darwin-x64": {
       "url": "https://github.com/wenzi7777/New-Horizons-Studio/releases/download/studio-v2.30.1/nh-studio-headless-darwin-x64",
       "sha256": "82c9402213aa06b6d6ecbf312049e6fcd3b6a4149c10e5cc77b962455c6a88a1",
-      "size": 114395408
+      "size": 114395408,
+      "virustotal": {
+        "url": "https://www.virustotal.com/gui/file/82c9402213aa06b6d6ecbf312049e6fcd3b6a4149c10e5cc77b962455c6a88a1",
+        "malicious": 0,
+        "suspicious": 0,
+        "scanned_at": "2026-12-18T13:10:43.097Z"
+      }
     },
     "win32-x64": {
       "url": "https://github.com/wenzi7777/New-Horizons-Studio/releases/download/studio-v2.30.1/nh-studio-headless-win32-x64.exe",
       "sha256": "ed8be6ac5f80b86c0f94a0fb5497622aa3bd193b577af4f3bcef217282ccd956",
-      "size": 86411776
+      "size": 86411776,
+      "virustotal": {
+        "url": "https://www.virustotal.com/gui/file/ed8be6ac5f80b86c0f94a0fb5497622aa3bd193b577af4f3bcef217282ccd956",
+        "malicious": 0,
+        "suspicious": 0,
+        "scanned_at": "2026-12-18T13:16:26.394Z"
+      }
     },
     "linux-x64": {
       "url": "https://github.com/wenzi7777/New-Horizons-Studio/releases/download/studio-v2.30.1/nh-studio-headless-linux-x64",
       "sha256": "c417f0ec5f71700f027f077bca6f0088c374acb7a0b15a778dd6dc2d6159c9b1",
-      "size": 123931840
+      "size": 123931840,
+      "virustotal": {
+        "url": "https://www.virustotal.com/gui/file/c417f0ec5f71700f027f077bca6f0088c374acb7a0b15a778dd6dc2d6159c9b1",
+        "malicious": 0,
+        "suspicious": 0,
+        "scanned_at": "2026-12-18T13:15:54.500Z"
+      }
     },
     "linux-arm64": {
       "url": "https://github.com/wenzi7777/New-Horizons-Studio/releases/download/studio-v2.30.1/nh-studio-headless-linux-arm64",
       "sha256": "226d334f431d0660f832664dda4979d23ae337a2d9ec3d4e47a6e85b74149497",
-      "size": 121179264
+      "size": 121179264,
+      "virustotal": {
+        "url": "https://www.virustotal.com/gui/file/226d334f431d0660f832664dda4979d23ae337a2d9ec3d4e47a6e85b74149497",
+        "malicious": 0,
+        "suspicious": 0,
+        "scanned_at": "2026-12-18T13:13:03.712Z"
+      }
     }
   }
 }
