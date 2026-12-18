@@ -314,4 +314,6 @@ circle.mag-plot-after { fill: var(--accent); opacity: 0.8; }
   font-size: 12px;
 }
 
-.device-main .mag-hint-badge { margin-top: 4px; align-self: flex-start; }
+.device-main .mag-hint-badge { margin-top: 4px; align-self: flex-start; max-width: 100%; }
+.mag-hint-badge svg { flex: none; }
+.mag-hint-badge-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }

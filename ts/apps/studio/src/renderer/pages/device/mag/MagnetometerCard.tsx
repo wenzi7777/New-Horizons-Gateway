@@ -41,7 +41,7 @@ export function MagHintBadge({ magnetometer }: { magnetometer: unknown }) {
   return (
     <span className={`mag-hint-badge ${hint.state}`} title={label}>
       <Compass size={12} aria-hidden="true" />
-      {label}
+      <span className="mag-hint-badge-text">{label}</span>
     </span>
   );
 }

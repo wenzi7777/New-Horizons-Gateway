@@ -445,7 +445,8 @@ details.disclosure > summary:hover { color: var(--text); }
 
 /* ── Split (Devices) ── */
 .split { display: grid; grid-template-columns: minmax(250px, 300px) minmax(0, 1fr); gap: 18px; align-items: start; }
-.split-list { position: sticky; top: 0; display: grid; gap: 8px; align-content: start; }
+/* min-width 0 all the way down: a long row (a badge, a name) must not widen the column over the detail. */
+.split-list { position: sticky; top: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: start; min-width: 0; }
 .split-detail { min-width: 0; }
 .list-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .list-head h2 { font-size: 15px; }
@@ -453,7 +454,7 @@ details.disclosure > summary:hover { color: var(--text); }
 .nearby-head { margin-top: 14px; }
 .list-hint { color: var(--text-muted); font-size: 12px; }
 .group-title { margin: 6px 2px 4px; color: var(--text-muted); font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
-.device-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.device-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin: 0; padding: 0; list-style: none; }
 .device-row {
   display: flex;
   align-items: center;
