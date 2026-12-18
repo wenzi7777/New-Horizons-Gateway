@@ -51,6 +51,23 @@ export function wifiStateOf(value: unknown): WifiState | null {
   };
 }
 
+/**
+ * What to show as a device's network address (the device page's connection
+ * callout, its facts). `setup`: its setup AP is up instead (the AP's own
+ * 192.168.4.1 is no LAN address); `wired`: on the USB cable, radio off.
+ * null when the status has no wifi block or no address yet.
+ */
+export type WifiAddress = { kind: 'ip'; ip: string; rssi: number | null } | { kind: 'setup' } | { kind: 'wired' };
+
+export function wifiAddressOf(status: unknown): WifiAddress | null {
+  const state = wifiStateOf(rec(status).wifi);
+  if (state === null) return null;
+  if (state.wired) return { kind: 'wired' };
+  if (state.connected && state.ip && state.ip !== '0.0.0.0') return { kind: 'ip', ip: state.ip, rssi: state.rssi < 0 ? state.rssi : null };
+  if (state.setupActive) return { kind: 'setup' };
+  return null;
+}
+
 /** 0..4 bars for an RSSI in dBm. */
 export function wifiBars(rssi: number): number {
   if (rssi >= -55) return 4;

@@ -4,7 +4,7 @@
 // overview keeps its Status card then.
 import { useMemo } from 'react';
 import { Cpu, Gauge, Grid3x3, Lightbulb, Wifi, WifiOff } from 'lucide-react';
-import { batteryDurationLabel, boardArtFor } from '@nhgw/host';
+import { batteryDurationLabel, boardArtFor, wifiAddressOf, type WifiAddress } from '@nhgw/host';
 
 import type { DeviceView } from '../../../shared/contract';
 import { useAreaT } from '../../areas/i18n';
@@ -17,6 +17,14 @@ import { useStudio } from '../../state/studio';
 import { modeLabel } from '../DevicesPage';
 import { indicatorsOf } from './DeviceHardware';
 import { HERO_STRINGS } from './heroStrings';
+
+/** A device's address for the connection callout and the Status card; null when the status has none. */
+export function addressText(address: WifiAddress | null, ht: (key: 'addressSetupAp' | 'addressWired') => string): string | null {
+  if (address === null) return null;
+  if (address.kind === 'setup') return ht('addressSetupAp');
+  if (address.kind === 'wired') return ht('addressWired');
+  return address.rssi !== null ? `${address.ip} · ${address.rssi} dBm` : address.ip;
+}
 
 export function DeviceHero({ device, navigate }: { device: DeviceView; navigate: (route: Route) => void }) {
   const { t, snapshot } = useStudio();
@@ -37,7 +45,7 @@ export function DeviceHero({ device, navigate }: { device: DeviceView; navigate:
       detail: device.takenOver
         ? device.takenOverBy ? t('takenOverBy', { name: device.takenOverBy }) : t('takenOverByUnknown')
         : device.online
-          ? ht('connectedHere')
+          ? addressText(wifiAddressOf(status), ht) ?? ht('connectedHere')
           : device.lastSeenMs ? t('lastSeen', { time: formatAgo(device.lastSeenMs, Date.now()) }) : undefined,
       tone: device.takenOver || device.streamBlocked ? 'warn' : device.online ? 'ok' : 'muted',
       onSelect: settings('connection'),

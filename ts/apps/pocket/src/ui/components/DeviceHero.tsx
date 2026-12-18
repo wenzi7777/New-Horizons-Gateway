@@ -3,19 +3,20 @@
 // drawing (GCU LTS): the screen keeps its plain status card then.
 import { useRouter } from 'expo-router';
 import { memo, useMemo } from 'react';
-import { batteryDurationLabel, boardArtFor } from '@nhgw/host';
+import { batteryDurationLabel, boardArtFor, wifiAddressOf } from '@nhgw/host';
 
 import type { DeviceView } from '../../host/contract';
-import { modeLabel } from '../deviceText';
+import { addressLabel, modeLabel } from '../deviceText';
 import { formatDateTime } from '../format';
 import { useI18n } from '../i18n';
-import { useDeviceFps } from '../store';
+import { useDeviceFps, useStoreSelector } from '../store';
 import { CalloutDiagram, type CalloutItem } from './CalloutDiagram';
 
 /** Memoized: redrawn when a shown field changes; the fps line is read here on its own. */
 export const DeviceHero = memo(function DeviceHero({ device }: { device: Omit<DeviceView, 'fps'> }) {
   const { t, locale } = useI18n();
   const fps = useDeviceFps(device.uid);
+  const address = useStoreSelector((s) => addressLabel(t, wifiAddressOf(s.deviceDetails()[device.uid]?.status)));
   const router = useRouter();
   const art = boardArtFor(device.hardwareModel);
 
@@ -29,7 +30,7 @@ export const DeviceHero = memo(function DeviceHero({ device }: { device: Omit<De
       detail: device.takenOver
         ? device.takenOverBy ? t('takenOverBy', { name: device.takenOverBy }) : undefined
         : device.online
-          ? t('connectedHere')
+          ? address ?? t('connectedHere')
           : device.lastSeenMs ? formatDateTime(device.lastSeenMs, locale) : undefined,
       tone: device.takenOver || device.streamBlocked ? 'warn' : device.online ? 'ok' : 'muted',
     });
@@ -85,7 +86,7 @@ export const DeviceHero = memo(function DeviceHero({ device }: { device: Omit<De
       onPress: () => router.push({ pathname: '/pins/[uid]', params: { uid: device.uid } }),
     });
     return out;
-  }, [device, fps, t, locale, router]);
+  }, [device, fps, address, t, locale, router]);
 
   if (!art) return null;
   return <CalloutDiagram art={art} items={items} accessibilityLabel={t('heroLabel')} />;

@@ -17,7 +17,7 @@ import {
 } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { boardArtFor, rfbMeasuredOnUsbPower } from '@nhgw/host';
+import { boardArtFor, rfbMeasuredOnUsbPower, wifiAddressOf } from '@nhgw/host';
 
 import type { QuickCommand, RangeMode, VrefZone } from '../../host/contract';
 import { errorText } from '../../i18n/strings';
@@ -44,7 +44,7 @@ import {
   TextField,
   type Tone,
 } from '../components/primitives';
-import { batteryLabel, modeLabel } from '../deviceText';
+import { addressLabel, batteryLabel, modeLabel } from '../deviceText';
 import { formatDateTime, formatDuration } from '../format';
 import { useI18n } from '../i18n';
 import { useDeviceFps, useNow, usePocketSync, useRecordings, useSettings, useStore, useStoreSelector } from '../store';
@@ -144,6 +144,7 @@ export function DeviceScreen({ uid }: { uid: string }) {
     const { fps: _fps, ...rest } = d;
     return rest;
   });
+  const address = useStoreSelector((s) => addressLabel(t, wifiAddressOf(s.deviceDetails()[uid]?.status)));
   const { uiStyle } = useSettings();
   const recording = useRecordingToggle(uid);
   const shown = useAfterTransition();
@@ -531,6 +532,8 @@ export function DeviceScreen({ uid }: { uid: string }) {
 
       <Collapsible title={t('techDetails')}>
         <FactRow label={t('infoUid')} value={device.uid} mono />
+        <Divider />
+        <FactRow label="IP" value={address ?? '-'} mono />
         <Divider />
         <FactRow label={t('infoGroup')} value={device.group || '-'} />
         <Divider />

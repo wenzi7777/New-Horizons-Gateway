@@ -3,7 +3,7 @@
 
 import { useEffect, useState } from 'react';
 import { Activity, Circle, RefreshCw, RotateCcw, Square, Unlink } from 'lucide-react';
-import { boardArtFor } from '@nhgw/host';
+import { boardArtFor, wifiAddressOf } from '@nhgw/host';
 
 import type { DeviceView } from '../../../shared/contract';
 import { Heatmap } from '../../components/Heatmap';
@@ -14,12 +14,18 @@ import { rebootCommand, statusCommand } from '../../lib/commands';
 import { formatAgo, frameStats, formatValue } from '../../lib/format';
 import type { Route } from '../../lib/navigation';
 import { DEFAULT_RANGE } from '../../lib/pressureColor';
+import { useAreaT } from '../../areas/i18n';
+import { record } from '../../lib/deviceDetails';
 import { useLiveFrame, useStudio } from '../../state/studio';
 import { batteryText, modeLabel } from '../DevicesPage';
-import { DeviceHero } from './DeviceHero';
+import { addressText, DeviceHero } from './DeviceHero';
+import { HERO_STRINGS } from './heroStrings';
 
 export function DeviceOverview({ device, navigate }: { device: DeviceView; navigate: (route: Route) => void }) {
-  const { t, exec, api, uiStyle } = useStudio();
+  const { t, exec, api, uiStyle, snapshot } = useStudio();
+  const ht = useAreaT(HERO_STRINGS);
+  const detail = snapshot?.deviceDetails[device.uid];
+  const address = addressText(wifiAddressOf(record(detail?.status ?? record(detail?.record).last_status)), ht);
   const illustrated = uiStyle === 'modern' && boardArtFor(device.hardwareModel) !== null;
   const [dialog, ask] = useConfirm();
   const frame = useLiveFrame(device.online && device.matrix ? device.uid : null);
@@ -170,6 +176,7 @@ export function DeviceOverview({ device, navigate }: { device: DeviceView; navig
               [t('infoModel'), device.hardwareModel],
               [t('infoFirmware'), device.firmwareVersion],
               [t('infoUid'), <span className="mono">{device.uid}</span>],
+              ['IP', address ? <span className="mono">{address}</span> : '-'],
               [t('infoLastSeen'), device.lastSeenMs ? formatAgo(device.lastSeenMs, Date.now()) : '-'],
             ]}
           />
